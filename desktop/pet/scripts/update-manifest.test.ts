@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { updateManifest, writeUpdateManifest } from "./update-manifest";
+import { checkUpdateManifest, updateManifest, writeUpdateManifest } from "./update-manifest";
 
 let dir: string | null = null;
 afterEach(async () => { if (dir) await rm(dir, { recursive: true, force: true }); dir = null; });
@@ -41,5 +41,23 @@ describe("update manifest", () => {
     expect(() => updateManifest("0.1.2", [file], new Date())).toThrow("GitHub");
     expect(() => updateManifest("v0.1.2", [{ ...file, name: "a.zip" }], new Date())).toThrow("版本号");
     expect(() => updateManifest("0.1.2", [], new Date())).toThrow();
+  });
+
+  it("finds files that no longer match what the manifest promises", async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "manifest-"));
+    const zip = path.join(dir, "tulpa-0.1.2-arm64-mac.zip");
+    const dmg = path.join(dir, "tulpa-0.1.2-arm64.dmg");
+    await writeFile(zip, "zip bytes");
+    await writeFile(dmg, "dmg bytes!");
+    const output = path.join(dir, "latest-mac.yml");
+    await writeUpdateManifest(output, "0.1.2", [zip, dmg]);
+    expect(await checkUpdateManifest(output, dir, "0.1.2")).toEqual([]);
+    expect(await checkUpdateManifest(output, dir, "0.1.3")).toEqual(["清单版本是 0.1.2，应为 0.1.3"]);
+    await writeFile(zip, "zip bytez");
+    await rm(dmg);
+    expect(await checkUpdateManifest(output, dir, "0.1.2")).toEqual([
+      "tulpa-0.1.2-arm64-mac.zip 与清单不符",
+      "缺少 tulpa-0.1.2-arm64.dmg",
+    ]);
   });
 });

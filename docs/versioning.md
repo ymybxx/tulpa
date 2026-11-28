@@ -40,18 +40,22 @@ The project is currently `0.x`. Until 1.0:
    processes.
 6. Check `desktop/pet/THIRD_PARTY_NOTICES.md` against what the installers
    actually bundle.
-7. Commit, create an annotated `vX.Y.Z` tag, push both, and attach the
-   installers to a GitHub release with notes from the changelog. Installed
-   copies update themselves from that release, so it must also carry:
-   - macOS: `tulpa-X.Y.Z-arm64-mac.zip` and `latest-mac.yml`, both written by
-     `npm run dist:mac:release`;
-   - Windows: `latest.yml` from the Windows candidate artifact.
+7. Commit, create an annotated `vX.Y.Z` tag and push both; the push builds the
+   Windows installer in CI. Write the release notes from the changelog, then
+   on the Mac run:
 
-   Upload every file under the exact name it was built with: the manifests
-   refer to the files by name, size and SHA-512.
-8. After publishing, fetch
-   `https://github.com/ymybxx/tulpa/releases/latest/download/latest-mac.yml`
-   and check that its files, sizes and hashes match the uploaded assets.
+   ```bash
+   cd desktop/pet && bash scripts/publish-release.sh <release-notes.md>
+   ```
+
+   It builds the notarized macOS DMG, update archive and `latest-mac.yml`
+   (`npm run dist:mac:release`) when they are missing, waits for the Windows
+   candidate run of the tagged commit and downloads its installer and
+   `latest.yml`, checks that both manifests match their files by name, size
+   and SHA-512, publishes the release with all of them, and finally checks
+   that `releases/latest/download/latest-mac.yml` and `latest.yml` are the
+   manifests it uploaded. Installed copies update from those files, so never
+   rename or re-upload one by hand.
 
 ## Automatic updates
 
