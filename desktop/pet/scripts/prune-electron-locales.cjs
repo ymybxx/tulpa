@@ -26,4 +26,16 @@ exports.default = async function pruneElectronLocales(context) {
   const own = path.join(context.appOutDir, app, "Contents/Resources");
   for (const language of ["zh_CN", "en"]) fs.mkdirSync(path.join(own, `${language}.lproj`), { recursive: true });
   console.log(`  • pruned ${removed.length} Electron locales, kept ${[...KEEP].join(", ")}`);
+  writeUpdateConfig(context, path.join(own, "app-update.yml"));
 };
+
+// electron-updater reads Contents/Resources/app-update.yml before downloading.
+// electron-builder only writes it for zip/dmg targets, but the macOS app is
+// built as a plain folder and zipped after signing (release-mac.sh), so write
+// the same file here from the "publish" setting.
+function writeUpdateConfig(context, file) {
+  const [publish] = context.packager.config.publish ?? [];
+  if (!publish) throw new Error("build.publish is missing; installed copies could not update");
+  const config = { ...publish, updaterCacheDirName: context.packager.appInfo.updaterCacheDirName };
+  fs.writeFileSync(file, Object.entries(config).map(([key, value]) => `${key}: ${value}\n`).join(""));
+}
