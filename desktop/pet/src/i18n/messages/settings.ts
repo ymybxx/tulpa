@@ -172,7 +172,7 @@ export const settingsMessages: Record<string, string> = {
   "登录电脑后自动出现在桌面": "Appear on your desktop when you log in",
   "说话时显示气泡": "Show speech bubbles",
   "在 TA 身边显示正在说的话": "Display spoken words beside your companion",
-  "遇到问题时，可以查看 TA 和 AI 服务之间的记录": "Inspect exchanges with AI services when troubleshooting",
+  "遇到问题时，可以查看 TA 和 AI 服务之间的记录，或导出诊断信息发给开发者": "If something goes wrong, view the records between your companion and AI services, or export diagnostics for the developer.",
   "打开日志": "Open logs",
   "这些是调试用的参数，一般不用动。改乱了可以一键恢复。": "These parameters are for debugging. You can restore their defaults if needed.",
   "恢复默认": "Restore defaults",

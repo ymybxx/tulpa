@@ -731,6 +731,33 @@ function PermissionStrip({ features, kind, startGrant, waiting, setSection }: {
   );
 }
 
+type DiagnosticsExport = { exporting: boolean; result: "saved" | "failed" | null; note: string | null; run: () => void };
+
+/** One export at a time; the result is said in words next to the button. */
+function useDiagnosticsExport(): DiagnosticsExport {
+  const [exporting, setExporting] = useState(false);
+  const [result, setResult] = useState<"saved" | "failed" | null>(null);
+  const run = () => {
+    if (exporting) return;
+    setExporting(true);
+    setResult(null);
+    window.desktopPet.exportDiagnostics()
+      .then(() => setResult("saved"), () => setResult("failed"))
+      .finally(() => setExporting(false));
+  };
+  const note = result === "saved" ? t("诊断信息已保存到桌面，发给开发者就好")
+    : result === "failed" ? t("导出没完成，请再试一次") : null;
+  return { exporting, result, note, run };
+}
+
+function ExportDiagnosticsButton({ diagnostics }: { diagnostics: DiagnosticsExport }) {
+  return (
+    <PillButton size="sm" variant="secondary" disabled={diagnostics.exporting} onClick={diagnostics.run}>
+      {diagnostics.exporting ? t("正在导出…") : t("导出诊断信息")}
+    </PillButton>
+  );
+}
+
 /** Speech models still downloading or failed: said plainly so voice does not look broken. */
 function ReadinessStrip({ readiness }: { readiness: ModelReadiness | null }) {
   const [retrying, setRetrying] = useState(false);
@@ -743,16 +770,7 @@ function ReadinessStrip({ readiness }: { readiness: ModelReadiness | null }) {
     catch (error) { setRetryError(readableError(error)); }
     finally { setRetrying(false); }
   };
-  const [exporting, setExporting] = useState(false);
-  const [exported, setExported] = useState<"saved" | "failed" | null>(null);
-  const exportDiagnostics = async () => {
-    if (exporting) return;
-    setExporting(true);
-    setExported(null);
-    try { await window.desktopPet.exportDiagnostics(); setExported("saved"); }
-    catch { setExported("failed"); }
-    finally { setExporting(false); }
-  };
+  const diagnostics = useDiagnosticsExport();
   if (!readiness || readiness.state === "ready") return null;
   const failed = readiness.state === "failed";
   return (
@@ -760,15 +778,9 @@ function ReadinessStrip({ readiness }: { readiness: ModelReadiness | null }) {
       <Icon name={failed ? "warn" : "sound"} size={14} />
       <span><strong>{readiness.text}</strong> · {readiness.detail}
         {retryError && <span role="alert"> · {t("重试未完成，请再试一次")} {retryError}</span>}
-        {exported === "saved" && <span> · {t("诊断信息已保存到桌面，发给开发者就好")}</span>}
-        {exported === "failed" && <span role="alert"> · {t("导出没完成，请再试一次")}</span>}
+        {diagnostics.note && <span role={diagnostics.result === "failed" ? "alert" : undefined}> · {diagnostics.note}</span>}
       </span>
-      {failed && (
-        <PillButton size="sm" variant="secondary" disabled={exporting}
-          onClick={() => void exportDiagnostics()}>
-          {exporting ? t("正在导出…") : t("导出诊断信息")}
-        </PillButton>
-      )}
+      {failed && <ExportDiagnosticsButton diagnostics={diagnostics} />}
       {failed && (
         <PillButton size="sm" icon="check" disabled={retrying}
           onClick={() => void retry()}>
@@ -1006,6 +1018,7 @@ function UsageSection({ setSection }: SectionProps) {
 
 function GeneralSection({ view, change, save, openLogs, locale }: SectionProps) {
   const api = window.desktopPet;
+  const diagnostics = useDiagnosticsExport();
   const [scene, setScene] = useState<ScenePreference>(scenePreference());
   const [bubbles, setBubbles] = useState(true);
   const [savingLocale, setSavingLocale] = useState(false);
@@ -1041,8 +1054,12 @@ function GeneralSection({ view, change, save, openLogs, locale }: SectionProps) 
       <SettingRow title={t("说话时显示气泡")} description={t("在 TA 身边显示正在说的话")}>
         <Switch checked={bubbles} label={t("说话时显示气泡")} onChange={(value) => { setBubbles(value); void api.setSpeechBubbles(value); }} />
       </SettingRow>
-      <SettingRow title={t("运行日志")} description={t("遇到问题时，可以查看 TA 和 AI 服务之间的记录")}>
-        <PillButton size="sm" variant="secondary" onClick={openLogs}>{t("打开日志")}</PillButton>
+      <SettingRow title={t("运行日志")}
+        description={diagnostics.note ?? t("遇到问题时，可以查看 TA 和 AI 服务之间的记录，或导出诊断信息发给开发者")}>
+        <span class="sn-actions">
+          <PillButton size="sm" variant="secondary" onClick={openLogs}>{t("打开日志")}</PillButton>
+          <ExportDiagnosticsButton diagnostics={diagnostics} />
+        </span>
       </SettingRow>
       <LogRetentionRow days={view.llmLogRetentionDays ?? 7}
         onCommit={(days) => save(withChanges(view, { llmLogRetentionDays: days }))} />
