@@ -6,6 +6,8 @@ tulpa 的用户可感知变化记录在这里。
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+
 ### Added
 
 - 自动更新：tulpa 会在后台检查 GitHub 上的新版本。macOS 上自动下载好，在「设置 → 通用 → 版本」或菜单栏图标里点「重启并更新」即可，退出时也会自动装上；Windows 暂时只提示有新版本并打开下载页。0.1.1 及更早的版本还需要手动更新这一次。
@@ -22,6 +24,7 @@ tulpa 的用户可感知变化记录在这里。
 
 - 第一个公开版本。
 
-[Unreleased]: https://github.com/ymybxx/tulpa/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ymybxx/tulpa/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/ymybxx/tulpa/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ymybxx/tulpa/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ymybxx/tulpa/releases/tag/v0.1.0
