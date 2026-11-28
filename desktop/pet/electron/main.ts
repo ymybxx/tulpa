@@ -5,9 +5,12 @@ import { access, readdir, readFile, rm, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import { autoUpdater, type AppUpdater } from "electron-updater";
 import { configureProcessJobs, type NativeProcessJobs } from "./platform/process-tree";
 import { platformPerceptionExecutable } from "./platform/runtime-paths";
 import { exportDiagnostics } from "./diagnostics-export";
+import { AppUpdates, macInstallBlocker, RELEASES_PAGE, UPDATE_REPOSITORY } from "./app-updates";
 
 import {
   app,
@@ -45,6 +48,7 @@ import type {
   ModelImageInput,
   ModelImageInputStatus,
   ModelReadiness,
+  AppUpdateStatus,
   PetManifest,
   SystemPermissionKind,
   SystemPermissionState,
@@ -494,6 +498,7 @@ void app.whenReady().then(async () => {
   onboardingDrafts = new OnboardingDraftStore(userData);
   await clearModelStatus(modelStatusDirectory(userData));
   startModelReadinessWatch(userData);
+  startAppUpdates();
   runtime = new RuntimeManager({
     configStore,
     userDataPath: userData,
@@ -702,7 +707,16 @@ app.on("before-quit", (event) => {
       if (!flushed) console.warn("Live2D 图集后台压实未能在退出期限内完成");
     }),
   ])
-    .finally(() => app.quit());
+    .finally(() => {
+      if (!installUpdateOnQuit || !appUpdates?.canInstall()) {
+        app.quit();
+        return;
+      }
+      // The updater closes every window before installing; ours keep
+      // themselves open on close, and their work is already saved.
+      for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.destroy();
+      appUpdates.installNow();
+    });
 });
 
 function registerProtocols(): void {
@@ -1427,6 +1441,15 @@ function registerIpc(): void {
   ipcMain.handle("desktop:model-readiness:retry", async (event) => {
     assertOwnerVoiceSender(event, mainWindow?.webContents);
     await retryModelPreparation();
+  });
+  ipcMain.handle("desktop:update:status", () => appUpdates?.status() ?? null);
+  ipcMain.handle("desktop:update:check", async (event) => {
+    assertOwnerVoiceSender(event, mainWindow?.webContents);
+    return appUpdates?.check() ?? null;
+  });
+  ipcMain.handle("desktop:update:install", async (event) => {
+    assertOwnerVoiceSender(event, mainWindow?.webContents);
+    await installAppUpdate();
   });
   ipcMain.handle("desktop:diagnostics:export", async (event) => {
     assertOwnerVoiceSender(event, mainWindow?.webContents);
@@ -2566,6 +2589,7 @@ function desktopMenu(): Menu {
     bubbles: petChatWindow ? petChatWindow.bubblesEnabled : null,
     looks: availableModels.map((model) => ({ id: model.id, name: model.name })),
     lookId: selectedModelId,
+    update: trayUpdate(appUpdates?.status()),
   }, uiPreferences.uiLocale);
   const build = (item: TrayItem): MenuItemConstructorOptions => {
     if ("separator" in item) return { type: "separator" };
@@ -2597,9 +2621,68 @@ async function handleTrayAction(action: TrayAction): Promise<void> {
     case "bubbles": if (petChatWindow) await petChatWindow.setBubblesEnabled(!petChatWindow.bubblesEnabled); return;
     case "look": await selectModelFromMenu(action.id); return;
     case "passthrough": setInteractionLocked(!locked); return;
+    case "update": await installAppUpdate(); return;
     case "quit": app.quit(); return;
   }
   tray?.setContextMenu(desktopMenu());
+}
+
+// ---------- app updates ----------
+
+let appUpdates: AppUpdates | null = null;
+let installUpdateOnQuit = false;
+
+function startAppUpdates(): void {
+  const currentVersion = app.getVersion();
+  const publish = (status: AppUpdateStatus) => {
+    mainWindow?.webContents.send("desktop:update:status", status);
+    tray?.setContextMenu(desktopMenu());
+  };
+  const bundlePath = path.resolve(process.execPath, "../../..");
+  const blocker = !app.isPackaged
+    ? "开发版不检查更新"
+    : process.platform === "darwin" ? macInstallBlocker(bundlePath) : null;
+  let backend: AppUpdater | null = null;
+  if (!blocker) {
+    backend = autoUpdater;
+    backend.logger = { info: () => undefined, warn: (message) => console.warn("[update]", message), error: (message) => console.error("[update]", message) };
+    // Test builds carry their own feed; released builds read GitHub Releases.
+    const testFeed = packagedUpdateFeed();
+    backend.setFeedURL(testFeed ? { provider: "generic", url: testFeed } : { provider: "github", ...UPDATE_REPOSITORY });
+  }
+  appUpdates = new AppUpdates({
+    currentVersion,
+    backend,
+    unavailableReason: blocker ?? undefined,
+    installsInPlace: process.platform === "darwin",
+    publish,
+  });
+  appUpdates.start();
+}
+
+function trayUpdate(status: AppUpdateStatus | undefined): { state: "ready" | "available"; version?: string } | null {
+  return status && (status.state === "ready" || status.state === "available") ? { state: status.state, version: status.version } : null;
+}
+
+/** Only update test builds set this field in their bundled package.json. */
+function packagedUpdateFeed(): string | null {
+  try {
+    const metadata = JSON.parse(readFileSync(path.join(app.getAppPath(), "package.json"), "utf8")) as { tulpaUpdateFeed?: unknown };
+    return typeof metadata.tulpaUpdateFeed === "string" && metadata.tulpaUpdateFeed ? metadata.tulpaUpdateFeed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function installAppUpdate(): Promise<void> {
+  const status = appUpdates?.status();
+  if (status?.state === "available") {
+    await shell.openExternal(RELEASES_PAGE);
+    return;
+  }
+  if (!appUpdates?.canInstall()) return;
+  installUpdateOnQuit = true;
+  app.quit();
 }
 
 // ---------- speech model readiness ----------

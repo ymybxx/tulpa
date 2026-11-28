@@ -41,7 +41,27 @@ The project is currently `0.x`. Until 1.0:
 6. Check `desktop/pet/THIRD_PARTY_NOTICES.md` against what the installers
    actually bundle.
 7. Commit, create an annotated `vX.Y.Z` tag, push both, and attach the
-   installers to a GitHub release with notes from the changelog.
+   installers to a GitHub release with notes from the changelog. Installed
+   copies update themselves from that release, so it must also carry:
+   - macOS: `tulpa-X.Y.Z-arm64-mac.zip` and `latest-mac.yml`, both written by
+     `npm run dist:mac:release`;
+   - Windows: `latest.yml` from the Windows candidate artifact.
+
+   Upload every file under the exact name it was built with: the manifests
+   refer to the files by name, size and SHA-512.
+8. After publishing, fetch
+   `https://github.com/ymybxx/tulpa/releases/latest/download/latest-mac.yml`
+   and check that its files, sizes and hashes match the uploaded assets.
+
+## Automatic updates
+
+Packaged builds check GitHub Releases a minute after launch and every six
+hours. On macOS the update downloads in the background and installs when the
+user chooses 重启并更新 (设置 → 通用, or the menu-bar menu) or quits; it needs
+the app to run from Applications rather than the disk image. Windows builds
+currently announce the new version and open the download page. Pre-releases
+are ignored. Versions before 0.1.2 have no updater and must be updated by hand
+once.
 
 ## Database compatibility
 

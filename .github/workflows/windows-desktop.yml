@@ -110,6 +110,12 @@ jobs:
         shell: pwsh
         run: |
           Get-ChildItem desktop/pet/release-win/*-setup.exe | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content desktop/pet/release-win/SHA256SUMS.txt
+      - name: Write update manifest
+        working-directory: desktop/pet
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release-win/*-setup.exe | Select-Object -First 1
+          npx vite-node scripts/write-update-manifest.ts release-win/latest.yml $installer.FullName
       - name: Upload unsigned test installer
         uses: actions/upload-artifact@v4
         with:
@@ -117,5 +123,6 @@ jobs:
           path: |
             desktop/pet/release-win/*-setup.exe
             desktop/pet/release-win/SHA256SUMS.txt
+            desktop/pet/release-win/latest.yml
           if-no-files-found: error
           retention-days: 14

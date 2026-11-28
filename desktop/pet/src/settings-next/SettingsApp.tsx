@@ -16,6 +16,7 @@ import type {
   ModelImageInput,
   ModelImageInputStatus,
   ModelReadiness,
+  AppUpdateStatus,
   OwnerVoiceEnrollmentState,
   OwnerVoiceStatus,
   SystemPermissionKind,
@@ -102,6 +103,11 @@ export function SettingsApp() {
   useEffect(() => {
     void api.getModelReadiness().then(setReadiness).catch(() => undefined);
     return api.onModelReadiness(setReadiness);
+  }, []);
+  const [update, setUpdate] = useState<AppUpdateStatus | null>(null);
+  useEffect(() => {
+    void api.getUpdateStatus().then(setUpdate).catch(() => undefined);
+    return api.onUpdateStatus(setUpdate);
   }, []);
   const [imageInput, setImageInput] = useState<ModelImageInputStatus | null>(null);
   const models = view ? JSON.stringify([view.models.text, view.modelAssignments]) : "";
@@ -193,7 +199,7 @@ export function SettingsApp() {
   };
   const props = {
     view, change, save, setSection, permissions, startGrant, waiting, audioSupported, appName, character, readiness, settingsNames,
-    imageInput, locale, reload: refresh, openLogs: () => setLogsOpen(true),
+    imageInput, locale, reload: refresh, openLogs: () => setLogsOpen(true), update,
   };
   const heading = logsOpen
     ? { label: t("运行日志"), subtitle: t("TA 和 AI 服务之间每一次请求和返回"), latin: "LOGS", footer: current.footer }
@@ -209,7 +215,8 @@ export function SettingsApp() {
           <div class="sn-ornament"><span />{t("设 置")}<span /></div>
           {SETTINGS_SECTIONS.map((item, index) => {
             const dot = (item.id === "permissions" && permissionMissing)
-              || (item.id === "companion" && readiness?.state === "failed");
+              || (item.id === "companion" && readiness?.state === "failed")
+              || (item.id === "general" && (update?.state === "ready" || update?.state === "available"));
             const starts = index > 0 && SETTINGS_SECTIONS[index - 1]!.group !== item.group;
             return (
               <button type="button" class={`sn-menu__item${starts ? " sn-menu__item--group" : ""}`} aria-current={item.id === section ? "page" : undefined} onClick={() => setSection(item.id)}>
@@ -289,6 +296,7 @@ interface SectionProps {
   reload: () => void;
   openLogs: () => void;
   locale: DesktopUiLocale;
+  update: AppUpdateStatus | null;
 }
 
 function ImageInputBadge({ value }: { value: ModelImageInput | undefined }) {
@@ -758,6 +766,44 @@ function ExportDiagnosticsButton({ diagnostics }: { diagnostics: DiagnosticsExpo
   );
 }
 
+/** The installed version and, when there is one, the way to the next. */
+function UpdateRow({ update }: { update: AppUpdateStatus | null }) {
+  const [busy, setBusy] = useState(false);
+  if (!update) return null;
+  const api = window.desktopPet;
+  const run = (action: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    void action().catch(() => undefined).finally(() => setBusy(false));
+  };
+  const version = update.version ?? "";
+  const description = {
+    unavailable: t(update.message ?? ""),
+    idle: "",
+    checking: t("正在检查更新…"),
+    latest: t("已是最新版本"),
+    downloading: t("正在下载新版本 {{version}} · {{percent}}%", { version, percent: update.percent ?? 0 }),
+    ready: t("新版本 {{version}} 已下载好，重启就能用上", { version }),
+    available: t("有新版本 {{version}}，下载后覆盖安装即可，记忆和设置都会保留", { version }),
+    error: t(update.message ?? ""),
+  }[update.state];
+  const current = t("当前版本 {{version}}", { version: update.currentVersion });
+  const button = update.state === "ready"
+    ? <PillButton size="sm" icon="check" disabled={busy} onClick={() => run(api.installUpdate)}>{t("重启并更新")}</PillButton>
+    : update.state === "available"
+      ? <PillButton size="sm" onClick={() => run(api.installUpdate)}>{t("去下载")}</PillButton>
+      : update.state === "unavailable" || update.state === "downloading"
+        ? null
+        : <PillButton size="sm" variant="secondary" disabled={busy || update.state === "checking"} onClick={() => run(api.checkForUpdates)}>
+          {update.state === "checking" ? t("正在检查…") : t("检查更新")}
+        </PillButton>;
+  return (
+    <SettingRow title={t("版本")} description={description ? `${current} · ${description}` : current}>
+      {button}
+    </SettingRow>
+  );
+}
+
 /** Speech models still downloading or failed: said plainly so voice does not look broken. */
 function ReadinessStrip({ readiness }: { readiness: ModelReadiness | null }) {
   const [retrying, setRetrying] = useState(false);
@@ -1016,7 +1062,7 @@ function UsageSection({ setSection }: SectionProps) {
   );
 }
 
-function GeneralSection({ view, change, save, openLogs, locale }: SectionProps) {
+function GeneralSection({ view, change, save, openLogs, locale, update }: SectionProps) {
   const api = window.desktopPet;
   const diagnostics = useDiagnosticsExport();
   const [scene, setScene] = useState<ScenePreference>(scenePreference());
@@ -1054,6 +1100,7 @@ function GeneralSection({ view, change, save, openLogs, locale }: SectionProps) 
       <SettingRow title={t("说话时显示气泡")} description={t("在 TA 身边显示正在说的话")}>
         <Switch checked={bubbles} label={t("说话时显示气泡")} onChange={(value) => { setBubbles(value); void api.setSpeechBubbles(value); }} />
       </SettingRow>
+      <UpdateRow update={update} />
       <SettingRow title={t("运行日志")}
         description={diagnostics.note ?? t("遇到问题时，可以查看 TA 和 AI 服务之间的记录，或导出诊断信息发给开发者")}>
         <span class="sn-actions">

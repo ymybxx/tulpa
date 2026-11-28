@@ -9,6 +9,9 @@ notary_profile="${FISH_MEMORY_NOTARY_PROFILE:-tulpa-notary}"
 application="$pet_root/release/mac-arm64/tulpa.app"
 version="$(node -p "require('$pet_root/package.json').version")"
 image="$pet_root/release/tulpa-${version}-arm64.dmg"
+# What installed copies download to update themselves, and the manifest they read.
+update_archive="$pet_root/release/tulpa-${version}-arm64-mac.zip"
+update_manifest="$pet_root/release/latest-mac.yml"
 
 identity="${FISH_MEMORY_CODESIGN_IDENTITY:-}"
 if [[ -z "$identity" ]]; then
@@ -51,7 +54,19 @@ notarize() {
 archive="$(mktemp -d)/tulpa.zip"
 ditto -c -k --keepParent "$application" "$archive"
 notarize "$archive"
+rm -rf "$(dirname "$archive")"
 xcrun stapler staple "$application"
+
+# The update archive must carry the stapled app with every signature intact:
+# check what an installed copy will unpack, not the app it was made from.
+rm -f "$update_archive"
+ditto -c -k --keepParent "$application" "$update_archive"
+unpacked="$(mktemp -d)"
+ditto -x -k "$update_archive" "$unpacked"
+codesign --verify --deep --strict "$unpacked/tulpa.app"
+xcrun stapler validate "$unpacked/tulpa.app"
+spctl --assess --type execute "$unpacked/tulpa.app"
+rm -rf "$unpacked"
 
 bash scripts/make-dmg-mac.sh
 codesign --force --sign "$identity" --timestamp "$image"
@@ -60,4 +75,6 @@ xcrun stapler staple "$image"
 
 spctl --assess --type execute --verbose "$application"
 spctl --assess --type open --context context:primary-signature --verbose "$image"
+npx vite-node scripts/write-update-manifest.ts "$update_manifest" "$update_archive" "$image"
 echo "正式发布包已就绪：$image"
+echo "自动更新文件（一起上传到 Release）：$update_archive、$update_manifest"

@@ -93,6 +93,13 @@ folder. Their licenses are those stated upstream.
   https://github.com/modelscope/3D-Speaker
 - `pyannote/segmentation-3.0` (see below)
 
+## electron-updater
+
+Automatic updates use electron-updater `6.8.12` (MIT, Copyright (c) 2015
+Loopline Systems; https://github.com/electron-userland/electron-builder). Its
+bundled dependencies are under the MIT, ISC and BlueOak-1.0.0 licenses; each
+package's license file ships inside the application archive.
+
 ## i18next
 
 Interface localization uses i18next `25.6.3` under the MIT license.

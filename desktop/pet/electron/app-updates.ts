@@ -1,0 +1,130 @@
+import type { AppUpdateStatus } from "../src/shared/contracts";
+
+/** Where released builds look for new versions. */
+export const UPDATE_REPOSITORY = { owner: "ymybxx", repo: "tulpa" } as const;
+export const RELEASES_PAGE = `https://github.com/${UPDATE_REPOSITORY.owner}/${UPDATE_REPOSITORY.repo}/releases/latest`;
+
+const FIRST_CHECK_DELAY_MS = 60_000;
+const CHECK_INTERVAL_MS = 6 * 60 * 60_000;
+
+/** The part of electron-updater's AppUpdater this module drives. */
+export interface UpdaterBackend {
+  autoDownload: boolean;
+  autoInstallOnAppQuit: boolean;
+  checkForUpdates(): Promise<unknown>;
+  quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
+  on(event: string, listener: (...args: any[]) => void): unknown;
+}
+
+export interface AppUpdatesOptions {
+  currentVersion: string;
+  /** Null when this copy cannot update itself (dev build, read-only location); the reason says why. */
+  backend: UpdaterBackend | null;
+  unavailableReason?: string;
+  /** macOS installs in place; elsewhere a new version is announced and downloaded by hand for now. */
+  installsInPlace: boolean;
+  publish(status: AppUpdateStatus): void;
+  timers?: { setTimeout: typeof setTimeout; setInterval: typeof setInterval; clearTimeout: typeof clearTimeout; clearInterval: typeof clearInterval };
+}
+
+/**
+ * Checks for a newer release in the background, downloads it where the app
+ * can replace itself, and installs it only when the user asks or quits.
+ */
+export class AppUpdates {
+  private current: AppUpdateStatus;
+  private manual = false;
+  private firstCheck: ReturnType<typeof setTimeout> | null = null;
+  private periodic: ReturnType<typeof setInterval> | null = null;
+
+  constructor(private readonly options: AppUpdatesOptions) {
+    const { backend, currentVersion } = options;
+    this.current = backend
+      ? { state: "idle", currentVersion }
+      : { state: "unavailable", currentVersion, message: options.unavailableReason ?? "" };
+    if (!backend) return;
+    backend.autoDownload = options.installsInPlace;
+    backend.autoInstallOnAppQuit = options.installsInPlace;
+    backend.on("checking-for-update", () => this.set({ state: "checking", currentVersion }));
+    backend.on("update-not-available", () => this.set({ state: "latest", currentVersion }));
+    backend.on("update-available", (info: { version?: string }) => this.set(options.installsInPlace
+      ? { state: "downloading", currentVersion, version: info?.version, percent: 0 }
+      : { state: "available", currentVersion, version: info?.version }));
+    backend.on("download-progress", (progress: { percent?: number }) => {
+      if (this.current.state !== "downloading") return;
+      this.set({ ...this.current, percent: Math.floor(progress?.percent ?? 0) });
+    });
+    backend.on("update-downloaded", (info: { version?: string }) => this.set({ state: "ready", currentVersion, version: info?.version }));
+    backend.on("error", () => {
+      // A background check that fails (offline, GitHub unreachable) stays quiet;
+      // a download that was under way, or a check the user asked for, says so.
+      if (this.manual || this.current.state === "downloading") {
+        this.set({ state: "error", currentVersion, message: "检查或下载更新没成功，请检查网络后再试" });
+      } else if (this.current.state === "checking") {
+        this.set({ state: "idle", currentVersion });
+      }
+    });
+  }
+
+  status(): AppUpdateStatus {
+    return this.current;
+  }
+
+  start(): void {
+    if (!this.options.backend || this.firstCheck) return;
+    const timers = this.options.timers ?? { setTimeout, setInterval, clearTimeout, clearInterval };
+    this.firstCheck = timers.setTimeout(() => void this.check(false), FIRST_CHECK_DELAY_MS);
+    this.periodic = timers.setInterval(() => void this.check(false), CHECK_INTERVAL_MS);
+  }
+
+  /** A check the user asked for reports failures; background checks do not. */
+  async check(manual = true): Promise<AppUpdateStatus> {
+    const backend = this.options.backend;
+    // Nothing to do once a version is downloaded, being downloaded or announced.
+    if (!backend || ["checking", "downloading", "ready", "available"].includes(this.current.state)) return this.current;
+    this.manual = manual;
+    try {
+      await backend.checkForUpdates();
+    } catch {
+      // Reported through the "error" event.
+    } finally {
+      this.manual = false;
+    }
+    return this.current;
+  }
+
+  canInstall(): boolean {
+    return this.current.state === "ready";
+  }
+
+  /** Call once the app has shut its own windows and services down. */
+  installNow(): void {
+    if (!this.options.backend || !this.canInstall()) return;
+    this.options.backend.quitAndInstall(true, true);
+  }
+
+  dispose(): void {
+    const timers = this.options.timers ?? { setTimeout, setInterval, clearTimeout, clearInterval };
+    if (this.firstCheck) timers.clearTimeout(this.firstCheck);
+    if (this.periodic) timers.clearInterval(this.periodic);
+    this.firstCheck = null;
+    this.periodic = null;
+  }
+
+  private set(status: AppUpdateStatus): void {
+    this.current = status;
+    this.options.publish(status);
+  }
+}
+
+/**
+ * Why a packaged macOS app cannot replace itself, or null when it can:
+ * opened straight from the DMG, or run from a randomized read-only
+ * location because it was never moved out of Downloads.
+ */
+export function macInstallBlocker(bundlePath: string): string | null {
+  if (bundlePath.startsWith("/Volumes/") || bundlePath.includes("/AppTranslocation/")) {
+    return "把 tulpa 拖进「应用程序」文件夹再打开，才能自动更新";
+  }
+  return null;
+}

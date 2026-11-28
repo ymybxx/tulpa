@@ -16,6 +16,7 @@ export type TrayAction =
   | { type: "bubbles" }
   | { type: "look"; id: string }
   | { type: "passthrough" }
+  | { type: "update" }
   | { type: "quit" };
 
 export type TrayItem =
@@ -35,6 +36,8 @@ export interface TrayState {
   bubbles: boolean | null;
   looks: Array<{ id: string; name: string }>;
   lookId: string | null;
+  /** A newer version that is downloaded, or announced for download by hand. */
+  update?: { state: "ready" | "available"; version?: string } | null;
 }
 
 const SEPARATOR = { separator: true } as const;
@@ -51,7 +54,15 @@ export function trayMenu(state: TrayState, locale: DesktopUiLocale = "zh-CN"): T
       enabled: Boolean(view) && (key !== "audio" || state.audioSupported),
     };
   };
+  const update = state.update;
+  const updateItems: TrayItem[] = update ? [{
+    label: update.state === "ready"
+      ? t(`重启并更新到 ${update.version ?? "新版本"}`, `Restart to update to ${update.version ?? "the new version"}`)
+      : t(`有新版本 ${update.version ?? ""}，去下载`, `Download version ${update.version ?? ""}`),
+    action: { type: "update" },
+  }, SEPARATOR] : [];
   return [
+    ...updateItems,
     ...(state.locked ? [{ label: t("关闭鼠标穿透", "Disable click-through"), action: { type: "passthrough" } } as TrayItem, SEPARATOR] : []),
     { label: t("打开聊天", "Open chat"), action: { type: "chat" } },
     { label: t("打开主窗口", "Open main window"), action: { type: "main" } },

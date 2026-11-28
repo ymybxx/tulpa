@@ -35,6 +35,14 @@ describe("menu-bar menu", () => {
     expect(items.filter((item) => item.startsWith("鼠标穿透"))).toEqual([]);
   });
 
+  it("leads with the update once a new version is ready or announced", () => {
+    expect(labels(trayMenu(state({ update: { state: "ready", version: "0.1.2" } }))).slice(0, 3))
+      .toEqual(["重启并更新到 0.1.2", "—", "打开聊天"]);
+    expect(trayMenu(state({ update: { state: "available", version: "0.1.2" } }))[0])
+      .toMatchObject({ label: "有新版本 0.1.2，去下载", action: { type: "update" } });
+    expect(labels(trayMenu(state({ update: null })))[0]).toBe("打开聊天");
+  });
+
   it("switches the native menu to English while preserving user-created appearance names", () => {
     const items = trayMenu(state({ locked: true, looks: [{ id: "custom", name: "我的角色" }] }), "en");
     expect(labels(items)).toContain("Screen awareness ✓");

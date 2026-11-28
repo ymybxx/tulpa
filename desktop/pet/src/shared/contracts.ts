@@ -626,6 +626,11 @@ export interface DesktopPetApi {
   retryModelPreparation(): Promise<void>;
   /** Saves a plain-text report (versions, service state, end of runtime.log) to the desktop and shows it. */
   exportDiagnostics(): Promise<string>;
+  getUpdateStatus(): Promise<AppUpdateStatus>;
+  checkForUpdates(): Promise<AppUpdateStatus>;
+  /** Restarts into the downloaded version, or opens the download page where updates are announced only. */
+  installUpdate(): Promise<void>;
+  onUpdateStatus(callback: (status: AppUpdateStatus) => void): () => void;
   getMainWindowState(): Promise<DesktopMainWindowState>;
   onMainWindowState(callback: (state: DesktopMainWindowState) => void): () => void;
   getMainWindowVisible(): Promise<boolean>;
@@ -776,6 +781,17 @@ export interface CharactersApi {
   entityFacts(id: string, entityId: string): Promise<EntityFact[]>;
   forgetPreview(id: string, target: ForgetTarget): Promise<ForgetPlan>;
   forget(id: string, target: ForgetTarget): Promise<ForgetPlan>;
+}
+
+/** The app's own updates: checked in the background, installed when the user asks or quits. */
+export interface AppUpdateStatus {
+  state: "unavailable" | "idle" | "checking" | "latest" | "downloading" | "ready" | "available" | "error";
+  currentVersion: string;
+  /** The newer version, once one is found. */
+  version?: string;
+  percent?: number;
+  /** Why updates are unavailable, or what went wrong. */
+  message?: string;
 }
 
 export interface ModelReadiness {
