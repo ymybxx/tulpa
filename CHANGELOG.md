@@ -6,6 +6,16 @@ tulpa 的用户可感知变化记录在这里。
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-02
+
+### Changed
+
+- 阿里云百炼决策模型从预览版切换为正式版 `decision-model`，显著提升开口时机、回忆/搜索/Agent 通道分流与说话表情的准确度。
+
+### Fixed
+
+- 修复 macOS 安装包（`.dmg`）首次打开校验耗时长且缺少拖拽安装布局的问题，双击后秒级打开安装窗口。
+
 ## [0.1.2] - 2026-11-28
 
 ### Added
@@ -24,7 +34,8 @@ tulpa 的用户可感知变化记录在这里。
 
 - 第一个公开版本。
 
-[Unreleased]: https://github.com/ymybxx/tulpa/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/ymybxx/tulpa/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/ymybxx/tulpa/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ymybxx/tulpa/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ymybxx/tulpa/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ymybxx/tulpa/releases/tag/v0.1.0
