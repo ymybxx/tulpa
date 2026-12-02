@@ -27,7 +27,7 @@ def test_bailian_uses_the_workspace_address_and_the_saved_bailian_key():
         "https://ws-example123.cn-beijing.maas.aliyuncs.com"
         "/compatible-mode/v1/systemone"
     )
-    assert connection.model == "decision-model-preview"
+    assert connection.model == "decision-model"
     assert connection.api_key == "b"
 
 
@@ -102,7 +102,7 @@ async def test_more_than_sixteen_questions_go_in_parallel_calls_to_the_endpoint(
     questions = {f"q{index}": {"type": "noul"} for index in range(20)}
     result = await client.evaluate(
         ExperimentalConfiguration(
-            api_key=SecretStr("b"), model="decision-model-preview", endpoint=endpoint
+            api_key=SecretStr("b"), model="decision-model", endpoint=endpoint
         ),
         "state",
         questions,
@@ -111,6 +111,6 @@ async def test_more_than_sixteen_questions_go_in_parallel_calls_to_the_endpoint(
     await client.close()
     assert sorted(result["answers"]) == sorted(questions)
     assert sorted(seen) == [
-        (endpoint, "decision-model-preview", 4),
-        (endpoint, "decision-model-preview", 16),
+        (endpoint, "decision-model", 4),
+        (endpoint, "decision-model", 16),
     ]

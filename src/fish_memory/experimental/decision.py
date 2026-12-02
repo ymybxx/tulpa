@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from fish_memory.experimental.config import JEV_ENDPOINT
 
 JEV_DEFAULT_MODEL = "jev-1.13.0"
-BAILIAN_DECISION_MODEL = "decision-model-preview"
+BAILIAN_DECISION_MODEL = "decision-model"
 BAILIAN_DECISION_REGION = "cn-beijing"
 _WORKSPACE = re.compile(r"^[a-z0-9][a-z0-9-]{2,62}$", re.IGNORECASE)
 

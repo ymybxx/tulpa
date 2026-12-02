@@ -10,8 +10,8 @@ export type DecisionProvider = "bailian" | "jev";
 
 export const JEV_ENDPOINT = "https://api.typesafe.ai/v1/systemone";
 export const JEV_DEFAULT_MODEL = "jev-1.13.0";
-export const BAILIAN_DECISION_MODEL = "decision-model-preview";
-/** Bailian's decision model runs in 北京 and 新加坡; keys and workspaces are per region, and ours are 北京. */
+export const BAILIAN_DECISION_MODEL = "decision-model";
+/** Bailian's decision model keys and workspaces are per region; ours are 北京. */
 export const BAILIAN_DECISION_REGION = "cn-beijing";
 export const BAILIAN_WORKSPACE_PATTERN = /^[a-z0-9][a-z0-9-]{2,62}$/i;
 

@@ -464,7 +464,7 @@ export const settingsMessages: Record<string, string> = {
   "业务空间 {{id}} · 用 AI 服务 里的百炼 Key": "Workspace {{id}} · Uses the Bailian key from AI services",
   "业务空间 ID": "Workspace ID",
   "例如 ws-xxxx 或 llm-xxxx": "e.g. ws-xxxx or llm-xxxx",
-  "模型 decision-model-preview（北京）· Key 用 AI 服务 里的百炼 Key": "Model decision-model-preview (Beijing) · Uses the Bailian key from AI services",
+  "模型 decision-model（北京）· Key 用 AI 服务 里的百炼 Key": "Model decision-model (Beijing) · Uses the Bailian key from AI services",
   "去百炼查看业务空间": "View Bailian workspaces",
   "登录百炼后，在「业务空间」页面能看到 ID": "Sign in to Bailian; the ID is on the Workspaces page.",
   "对话大脑（接上决策模型会更准）": "the conversation model (more accurate with a decision model)",
@@ -472,6 +472,5 @@ export const settingsMessages: Record<string, string> = {
   "在 决策模型 里看": "See Decision model",
   "开着时 TA 会一直看屏幕、在后台想事情，对话和推理模型大约每小时消耗 100 万 token 以上，屏幕变化越多用得越多": "While it's on, TA keeps watching the screen and thinking in the background; the conversation and reasoning models use roughly 1 million tokens an hour or more, and more when the screen changes a lot",
   "看用量": "See usage",
-  "判断此刻该开口，还是安静陪着；开着时会一直在后台看屏幕、想事情，每小时大约消耗 100 万 token 以上": "Decides whether to speak now or stay quiet; while it's on, TA keeps watching the screen and thinking in the background, using roughly 1 million tokens an hour or more",
-  "百炼的决策模型目前不如 Jev 准：有时该回你时不回，该交给 Agent 的事也可能自己答了。Jev 用不了时可以先用它": "Bailian's decision model judges less well than Jev for now: it sometimes stays quiet when it should answer, or answers itself instead of handing the job to an Agent. Use it while Jev is unavailable"
+  "判断此刻该开口，还是安静陪着；开着时会一直在后台看屏幕、想事情，每小时大约消耗 100 万 token 以上": "Decides whether to speak now or stay quiet; while it's on, TA keeps watching the screen and thinking in the background, using roughly 1 million tokens an hour or more"
 };

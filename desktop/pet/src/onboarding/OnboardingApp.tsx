@@ -579,7 +579,7 @@ export function OnboardingApp({ initialStep = "look" }: { initialStep?: Onboardi
                       : jevState.phase === "ok" ? <span class="onb-ok"><Icon name="check" size={12} weight={2.6} />{t("连上了")}</span>
                       : jevState.phase === "checking" ? t("正在验证…") : null}
                     {bailianDecision ? (
-                      <span class="onb-jev__about">{t("决策模型专门帮 TA 拿主意：什么时候该开口、说话配什么表情。它用上一步的百炼 Key，只要再填业务空间 ID，不过目前判断不如 Jev 准。不填也能主动陪伴，由上一步的 AI 服务来判断；以后也能在 设置 › 决策模型 里加。业务空间 ID 在")}<a href="https://bailian.console.aliyun.com/cn-beijing/settings/workspace" target="_blank" rel="noopener">{t("百炼的业务空间页面")}</a>{t("能看到。")}</span>
+                      <span class="onb-jev__about">{t("决策模型专门帮 TA 拿主意：什么时候该开口、说话配什么表情。它用上一步的百炼 Key，只要再填业务空间 ID。不填也能主动陪伴，由上一步的 AI 服务来判断；以后也能在 设置 › 决策模型 里加。业务空间 ID 在")}<a href="https://bailian.console.aliyun.com/cn-beijing/settings/workspace" target="_blank" rel="noopener">{t("百炼的业务空间页面")}</a>{t("能看到。")}</span>
                     ) : (
                       <span class="onb-jev__about">{t("决策模型专门帮 TA 拿主意：什么时候该开口、说话配什么表情。不填也能主动陪伴，由上一步的 AI 服务来判断；以后也能在 设置 › 决策模型 里加，也可以用百炼的。想用 Jev 的话：在")}<a href="https://typesafe.ai/" target="_blank" rel="noopener">typesafe.ai</a> {t("注册登录，到")}<a href="https://console.typesafe.ai/keys" target="_blank" rel="noopener">{t("控制台的 Keys 页面")}</a> {t("创建一个。")}</span>
                     )}

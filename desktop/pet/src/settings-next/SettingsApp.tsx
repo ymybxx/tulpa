@@ -614,7 +614,6 @@ function JevSection({ view, save, change, setSection }: SectionProps) {
         <Segmented label={t("决策模型")} value={decision.provider}
           options={[{ id: "jev", label: "Jev" }, { id: "bailian", label: t("百炼") }]}
           onChange={(value) => choose(value as DecisionProvider)} />
-        {decision.provider === "bailian" && <p class="sn-hint">{t("百炼的决策模型目前不如 Jev 准：有时该回你时不回，该交给 Agent 的事也可能自己答了。Jev 用不了时可以先用它")}</p>}
         {decision.provider === "bailian"
           ? <BailianDecision view={view} save={save} setSection={setSection} decision={decision} />
           : <JevDecision view={view} save={save} />}
@@ -674,7 +673,7 @@ function BailianDecision({ view, save, setSection, decision }: Pick<SectionProps
   ) : (
     <>
       <KeyField id="sn-bailian-workspace" label={t("业务空间 ID")} placeholder={t("例如 ws-xxxx 或 llm-xxxx")} onVerify={verify} plain />
-      <p class="sn-hint">{t("模型 decision-model-preview（北京）· Key 用 AI 服务 里的百炼 Key")}{editing && <TextButton onClick={() => setEditing(false)}>{t("取消")}</TextButton>}</p>
+      <p class="sn-hint">{t("模型 decision-model（北京）· Key 用 AI 服务 里的百炼 Key")}{editing && <TextButton onClick={() => setEditing(false)}>{t("取消")}</TextButton>}</p>
       <div class="sn-inline"><a class="ui-text-button" href={BAILIAN_WORKSPACE_URL} target="_blank" rel="noopener">{t("去百炼查看业务空间")}</a><span class="sn-hint">{t("登录百炼后，在「业务空间」页面能看到 ID")}</span></div>
     </>
   );

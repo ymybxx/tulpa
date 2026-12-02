@@ -19,7 +19,7 @@ describe("the decision model", () => {
       { modelApiKeys: { doubao: "d", bailian: "b" }, jevApiKey: "j" })).toEqual({
       provider: "bailian",
       endpoint: "https://ws-example123.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/systemone",
-      model: "decision-model-preview",
+      model: "decision-model",
       apiKey: "b",
     });
   });
