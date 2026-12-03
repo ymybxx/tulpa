@@ -29,7 +29,9 @@ import { MainNav } from "../ui/MainNav";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { SkyStage } from "../ui/SkyStage";
 import { scenePreference, setScenePreference, type ScenePreference } from "../ui/scene";
-import { bailianKeyModelId, bailianWorkspaceId, chatPickEnabled, decisionProvider, decisionReady, type DecisionProvider } from "../shared/decision-model";
+import {
+  BAILIAN_WORKSPACE_URL, bailianKeyModelId, bailianWorkspaceId, chatPickEnabled, decisionProvider, decisionReady, normalizeBailianWorkspaceId, type DecisionProvider,
+} from "../shared/decision-model";
 import { LlmLogPanel } from "./log-panel";
 import { ownerVoiceControls } from "./owner-voice-state";
 import {
@@ -413,7 +415,6 @@ function ImageModelCard({ view, save }: Pick<SectionProps, "view" | "save">) {
 }
 
 const JEV_KEYS_URL = "https://console.typesafe.ai/keys";
-const BAILIAN_WORKSPACE_URL = "https://bailian.console.aliyun.com/cn-beijing/settings/workspace";
 
 /** Which decision model judges and whether it can, from the saved-key flags. */
 function decisionOf(view: DesktopConfigurationView) {
@@ -459,7 +460,11 @@ function ServiceChooser({ id, current, onSave, onCancel }: {
       )}
       <KeyField id={id} label="API Key" placeholder={t("粘贴到这里")} onVerify={verify} />
       <div class="sn-inline">
-        {provider.keyUrl && <a class="ui-text-button" href={provider.keyUrl} target="_blank" rel="noopener">{t("去{{site}}获取 Key", { site: t(provider.keySite ?? "") })}</a>}
+        {provider.keyUrl && (
+          <a class="ui-text-button" href={provider.keyUrl} target="_blank" rel="noopener">
+            {t("去{{site}}获取 Key", { site: t(provider.keySite ?? "") })}（{provider.keyUrl.replace(/^https?:\/\//u, "")} ↗）
+          </a>
+        )}
         {onCancel && <TextButton onClick={onCancel}>{t("取消")}</TextButton>}
       </div>
     </>
@@ -658,7 +663,8 @@ function BailianDecision({ view, save, setSection, decision }: Pick<SectionProps
       </div>
     );
   }
-  const verify = async (workspaceId: string): Promise<Check> => {
+  const verify = async (rawWorkspaceId: string): Promise<Check> => {
+    const workspaceId = normalizeBailianWorkspaceId(rawWorkspaceId);
     const result = await api.onboarding.checkBailianDecision(workspaceId);
     if (!result.ok) return { phase: "error", message: result.message };
     const saved = await save(withChanges(view, { experimentalCompanion: { ...tuning, decisionProvider: "bailian", bailianWorkspaceId: workspaceId } }));
@@ -674,7 +680,12 @@ function BailianDecision({ view, save, setSection, decision }: Pick<SectionProps
     <>
       <KeyField id="sn-bailian-workspace" label={t("业务空间 ID")} placeholder={t("例如 ws-xxxx 或 llm-xxxx")} onVerify={verify} plain />
       <p class="sn-hint">{t("模型 decision-model（北京）· Key 用 AI 服务 里的百炼 Key")}{editing && <TextButton onClick={() => setEditing(false)}>{t("取消")}</TextButton>}</p>
-      <div class="sn-inline"><a class="ui-text-button" href={BAILIAN_WORKSPACE_URL} target="_blank" rel="noopener">{t("去百炼查看业务空间")}</a><span class="sn-hint">{t("登录百炼后，在「业务空间」页面能看到 ID")}</span></div>
+      <div class="sn-inline">
+        <a class="ui-text-button" href={BAILIAN_WORKSPACE_URL} target="_blank" rel="noopener">
+          {BAILIAN_WORKSPACE_URL.replace(/^https?:\/\//u, "")} ↗
+        </a>
+        <span class="sn-hint">{t("打开后直接复制「业务空间 ID」")}</span>
+      </div>
     </>
   );
 }

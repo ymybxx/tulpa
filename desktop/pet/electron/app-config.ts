@@ -14,7 +14,7 @@ import {
   petTextureMaximumOrDefault,
   suggestedPetTextureMaximum,
 } from "../src/shared/texture-quality";
-import { BAILIAN_WORKSPACE_PATTERN } from "../src/shared/decision-model";
+import { BAILIAN_WORKSPACE_PATTERN, normalizeBailianWorkspaceId } from "../src/shared/decision-model";
 
 import {
   DEFAULT_MODEL_ASSIGNMENTS, DEFAULT_MODEL_CATALOG,
@@ -573,7 +573,7 @@ async function atomicJsonWrite(file: string, value: unknown): Promise<void> {
 function decisionChoice(value: unknown): { decisionProvider?: "bailian" | "jev"; bailianWorkspaceId?: string } {
   if (!isRecord(value)) return {};
   const provider = value.decisionProvider === "bailian" || value.decisionProvider === "jev" ? value.decisionProvider : undefined;
-  const workspace = typeof value.bailianWorkspaceId === "string" ? value.bailianWorkspaceId.trim() : "";
+  const workspace = typeof value.bailianWorkspaceId === "string" ? normalizeBailianWorkspaceId(value.bailianWorkspaceId) : "";
   if (workspace && !BAILIAN_WORKSPACE_PATTERN.test(workspace)) throw new Error("百炼业务空间 ID 格式不对，应形如 ws-xxxx 或 llm-xxxx");
   return { ...provider ? { decisionProvider: provider } : {}, ...workspace ? { bailianWorkspaceId: workspace } : {} };
 }

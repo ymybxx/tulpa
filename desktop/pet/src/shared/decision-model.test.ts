@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { DesktopConfiguration } from "./contracts";
-import { chatPickEnabled, decisionConnection, decisionReady, JEV_ENDPOINT } from "./decision-model";
+import {
+  BAILIAN_API_KEY_URL, BAILIAN_WORKSPACE_URL, chatPickEnabled, decisionConnection, decisionReady, JEV_ENDPOINT, normalizeBailianWorkspaceId,
+} from "./decision-model";
 
 const models = {
   text: [
@@ -51,5 +53,12 @@ describe("the decision model", () => {
   it("picks replies when connected unless the person chose otherwise", () => {
     expect(chatPickEnabled(configuration(), true)).toBe(true);
     expect(chatPickEnabled(configuration({ chatPickEnabled: false }), true)).toBe(false);
+  });
+
+  it("extracts workspace IDs from pasted Bailian endpoint URLs and points direct links to Beijing console pages", () => {
+    expect(normalizeBailianWorkspaceId("  ws-example123  ")).toBe("ws-example123");
+    expect(normalizeBailianWorkspaceId("https://llm-abc123.cn-beijing.maas.aliyuncs.com/compatible-mode/v1")).toBe("llm-abc123");
+    expect(BAILIAN_API_KEY_URL).toBe("https://bailian.console.aliyun.com/cn-beijing/?tab=model#/api-key");
+    expect(BAILIAN_WORKSPACE_URL).toBe("https://bailian.console.aliyun.com/cn-beijing/settings/workspace");
   });
 });

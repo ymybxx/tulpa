@@ -467,6 +467,7 @@ export const settingsMessages: Record<string, string> = {
   "模型 decision-model（北京）· Key 用 AI 服务 里的百炼 Key": "Model decision-model (Beijing) · Uses the Bailian key from AI services",
   "去百炼查看业务空间": "View Bailian workspaces",
   "登录百炼后，在「业务空间」页面能看到 ID": "Sign in to Bailian; the ID is on the Workspaces page.",
+  "打开后直接复制「业务空间 ID」": "Open the link and copy your Workspace ID directly.",
   "对话大脑（接上决策模型会更准）": "the conversation model (more accurate with a decision model)",
   "百炼决策模型": "Bailian's decision model",
   "在 决策模型 里看": "See Decision model",

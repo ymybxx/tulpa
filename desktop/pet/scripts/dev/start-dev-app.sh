@@ -38,4 +38,4 @@ for _ in $(seq 1 30); do
   curl -s --max-time 1 "http://127.0.0.1:$cdp_port/json/list" | grep -q index.html && break
   sleep 1
 done
-echo "tulpa 开发版已启动：数据目录 $data_dir，页面调试 :$cdp_port，主进程调试 :$inspect_port，日志 $data_dir/app.log"
+echo "tulpa 开发版已启动：数据目录 ${data_dir}，页面调试 :${cdp_port}，主进程调试 :${inspect_port}，日志 ${data_dir}/app.log"

@@ -1,4 +1,5 @@
 import { getLocale, t } from "../i18n";
+import { BAILIAN_API_KEY_URL, normalizeBailianWorkspaceId } from "../shared/decision-model";
 import type {
   DesktopConfigurationInput,
   DesktopConfigurationView,
@@ -27,12 +28,12 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
   {
     id: "qwen", label: "千问", hint: "反应快，日常聊天够用",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen3.7-flash",
-    keyUrl: "https://bailian.console.aliyun.com/", keySite: "阿里云百炼", recommended: true,
+    keyUrl: BAILIAN_API_KEY_URL, keySite: "阿里云百炼", recommended: true,
   },
   {
     id: "doubao", label: "豆包", hint: "更会演角色",
     baseUrl: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-seed-character-260628",
-    keyUrl: "https://console.volcengine.com/ark", keySite: "火山方舟",
+    keyUrl: "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey", keySite: "火山方舟",
     activate: "在左侧「开通管理」里找到 Doubao-Seed-Character，点「开通」",
   },
   { id: "custom", label: "其他", hint: "自己填服务地址", baseUrl: "", model: "", keyUrl: null, keySite: null },
@@ -192,7 +193,9 @@ export function onboardingConfiguration(
   const speechId = assigned && voiceModels.some((model) => model.id === assigned) ? assigned : voiceModels[0]!.id;
   const speaking = answers.level !== "text";
   const watching = answers.level === "full";
-  const workspace = watching && answers.service.provider.id === "qwen" ? answers.bailianWorkspaceId?.trim() : "";
+  const workspace = answers.service.provider.id === "qwen"
+    ? normalizeBailianWorkspaceId(answers.bailianWorkspaceId ?? "")
+    : "";
   const jevKey = watching && !workspace ? answers.jevApiKey?.trim() : "";
   const companion = base.experimentalCompanion ?? { model: "jev-1.13.0", wakeSeconds: 5 };
   return {

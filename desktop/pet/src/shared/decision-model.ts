@@ -13,7 +13,16 @@ export const JEV_DEFAULT_MODEL = "jev-1.13.0";
 export const BAILIAN_DECISION_MODEL = "decision-model";
 /** Bailian's decision model keys and workspaces are per region; ours are 北京. */
 export const BAILIAN_DECISION_REGION = "cn-beijing";
+export const BAILIAN_API_KEY_URL = `https://bailian.console.aliyun.com/${BAILIAN_DECISION_REGION}/?tab=model#/api-key`;
+export const BAILIAN_WORKSPACE_URL = `https://bailian.console.aliyun.com/${BAILIAN_DECISION_REGION}/settings/workspace`;
 export const BAILIAN_WORKSPACE_PATTERN = /^[a-z0-9][a-z0-9-]{2,62}$/i;
+
+/** Accepts either a bare workspace ID (`ws-xxxx` / `llm-xxxx`) or a pasted Bailian workspace endpoint URL. */
+export function normalizeBailianWorkspaceId(value: string): string {
+  const trimmed = value.trim();
+  const fromUrl = trimmed.match(/^(?:https?:\/\/)?([a-z0-9][a-z0-9-]{2,62})\.[a-z0-9-]+\.maas\.aliyuncs\.com(?:[/:?#]|$)/i);
+  return fromUrl ? fromUrl[1]! : trimmed;
+}
 
 export function bailianDecisionEndpoint(workspaceId: string): string {
   return `https://${workspaceId}.${BAILIAN_DECISION_REGION}.maas.aliyuncs.com/compatible-mode/v1/systemone`;
@@ -39,7 +48,9 @@ export function bailianKeyModelId(configuration: Pick<DesktopConfiguration, "mod
 }
 
 export function bailianWorkspaceId(configuration: Pick<DesktopConfiguration, "experimentalCompanion">): string | null {
-  const value = configuration.experimentalCompanion?.bailianWorkspaceId?.trim();
+  const value = configuration.experimentalCompanion?.bailianWorkspaceId
+    ? normalizeBailianWorkspaceId(configuration.experimentalCompanion.bailianWorkspaceId)
+    : "";
   return value && BAILIAN_WORKSPACE_PATTERN.test(value) ? value : null;
 }
 

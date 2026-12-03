@@ -78,7 +78,7 @@ import { validRect, type Rect } from "../src/shared/pet-chat";
 import { AppConfigStore, DEFAULT_GATEWAY_PORT } from "./app-config";
 import { registerUiLocaleIpc, UiPreferencesStore } from "./ui-preferences";
 import { checkAiService, checkDecisionService, checkJevService } from "./ai-service-check";
-import { BAILIAN_DECISION_MODEL, BAILIAN_WORKSPACE_PATTERN, bailianDecisionEndpoint, decisionConnection, JEV_DEFAULT_MODEL } from "../src/shared/decision-model";
+import { BAILIAN_DECISION_MODEL, BAILIAN_WORKSPACE_PATTERN, bailianDecisionEndpoint, decisionConnection, JEV_DEFAULT_MODEL, normalizeBailianWorkspaceId } from "../src/shared/decision-model";
 import { presetPreviewFile } from "./preset-previews";
 import { OnboardingDraftStore } from "./onboarding-draft";
 import { CharacterAppearanceStore, PendingCharacterStore, announceBirth, validatePendingCharacter } from "./character-profile";
@@ -1364,7 +1364,7 @@ function registerIpc(): void {
   });
   ipcMain.handle("desktop:onboarding:check-bailian-decision", async (event, workspaceId: unknown, apiKey: unknown) => {
     assertOwnerVoiceSender(event, mainWindow?.webContents);
-    const workspace = typeof workspaceId === "string" ? workspaceId.trim() : "";
+    const workspace = typeof workspaceId === "string" ? normalizeBailianWorkspaceId(workspaceId) : "";
     if (!BAILIAN_WORKSPACE_PATTERN.test(workspace)) return { ok: false, message: "业务空间 ID 格式不对，应形如 ws-xxxx 或 llm-xxxx" };
     const [configuration, secrets] = await Promise.all([configStore.load(), configStore.runtimeSecrets()]);
     const connection = decisionConnection({ ...configuration, experimentalCompanion: {

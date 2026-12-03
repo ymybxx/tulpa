@@ -34,6 +34,16 @@
 .onb-options { gap: 10px; }
 .onb-jev { margin-top: 4px; animation: onb-rise 180ms ease-out; }
 .onb-jev__about { display: block; margin-top: 2px; }
+.onb-direct-link { display: block; margin-top: 3px; font-size: 12px; line-height: 1.55; color: var(--muted); overflow-wrap: anywhere; }
+.onb-direct-link a, .onb-jev a { color: var(--gold-text); text-underline-offset: 3px; }
+.onb-workspace-box {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+  border-radius: var(--radius-card); background: var(--well); box-shadow: var(--well-shadow);
+  animation: onb-rise 180ms ease-out;
+}
+.onb-workspace-box__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
+.onb-workspace-box__desc { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.onb-workspace-box__status { font-size: 12px; color: var(--muted); }
 @keyframes onb-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .onb-note { margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 12px; color: var(--muted); background: var(--well); }
 .onb-note b { color: var(--ink); }

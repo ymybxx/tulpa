@@ -25,12 +25,18 @@ import {
   aiServiceRequest, describeSetting, onboardingConfiguration, onboardingSteps, pendingCharacter, readableError, toggleTrait, traitBlock, traitNote,
   type AiProvider, type CompanionLevel, type OnboardingStep,
 } from "./flow";
-import { BAILIAN_WORKSPACE_PATTERN } from "../shared/decision-model";
+import { BAILIAN_WORKSPACE_URL, JEV_ENDPOINT, normalizeBailianWorkspaceId } from "../shared/decision-model";
+
+const JEV_KEYS_URL = "https://console.typesafe.ai/keys";
+
+function displayUrl(url: string): string {
+  return url.replace(/^https?:\/\//u, "");
+}
 
 const STEP_TITLES: Record<OnboardingStep, { eyebrow: string; title: string; subtitle: string }> = {
   look: { eyebrow: "形 象", title: "选一个 TA 的样子", subtitle: "随时可以换。换形象不会改变 TA 的性格和记忆。" },
   soul: { eyebrow: "性 格", title: "TA 叫什么，什么性子？", subtitle: "点选标签，或者自己写。" },
-  brain: { eyebrow: "A I 服 务", title: "给 TA 接上大脑", subtitle: "选一个服务，粘贴 Key 就好，其余的自动配好。" },
+  brain: { eyebrow: "A I 服 务", title: "给 TA 接上大脑", subtitle: "点下方直达地址复制粘贴即可，其余的自动配好。" },
   companion: { eyebrow: "陪 伴 方 式", title: "TA 该怎么陪着你？", subtitle: "需要的权限会自动列出来，以后随时能改。" },
   permissions: { eyebrow: "权 限", title: "开启权限", subtitle: "一直点下面的按钮就行。系统设置里打开开关后，这里会自动打勾。" },
 };
@@ -200,12 +206,13 @@ export function OnboardingApp({ initialStep = "look" }: { initialStep?: Onboardi
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [request.baseUrl, request.model, request.apiKey, keyAttempt]);
 
-  // ---------- decision model (optional, judges 主动陪伴 better) ----------
-  // 千问's key is a 百炼 key, so only the 业务空间 ID is asked; other services offer Jev.
+  // ---------- decision model (optional, unlocks real-time faces/actions & judges 主动陪伴 better) ----------
+  // 千问's key is a 百炼 key, so the 业务空间 ID sits right below API Key; other services offer Jev on the companion step.
   const bailianDecision = provider.id === "qwen";
-  const decisionValue = bailianDecision ? workspace.trim() : jevApiKey.trim();
-  const jevCheckable = level === "full" && (bailianDecision
-    ? BAILIAN_WORKSPACE_PATTERN.test(decisionValue) && apiKey.trim().length > 0 : decisionValue.length >= 8);
+  const decisionValue = bailianDecision ? normalizeBailianWorkspaceId(workspace) : jevApiKey.trim();
+  const jevCheckable = bailianDecision
+    ? decisionValue.length > 0 && request.apiKey.length >= 8
+    : level === "full" && decisionValue.length > 0;
   useEffect(() => {
     if (!jevCheckable) { setJevState({ phase: "idle" }); return; }
     setJevState({ phase: "checking" });
@@ -318,9 +325,9 @@ export function OnboardingApp({ initialStep = "look" }: { initialStep?: Onboardi
     if (finishing || warmUp === "running") return false;
     if (step === "look") return models.some((item) => item.id === modelId);
     if (step === "soul") return name.trim().length > 0;
-    if (step === "brain") return keyState.phase === "ok";
     // The decision model is optional, but what was typed in must check out before it is saved.
-    if (step === "companion") return level !== "full" || !decisionValue || jevState.phase === "ok";
+    if (step === "brain") return keyState.phase === "ok" && (!bailianDecision || !decisionValue || jevState.phase === "ok");
+    if (step === "companion") return level !== "full" || bailianDecision || !decisionValue || jevState.phase === "ok";
     if (step === "permissions") return true;
     return true;
   })();
@@ -524,14 +531,27 @@ export function OnboardingApp({ initialStep = "look" }: { initialStep?: Onboardi
             )}
             <Field
               label="API Key"
-              hint={keyState.phase === "error"
-                ? <Notice action={<TextButton disabled={!checkable} onClick={() => {
-                  setKeyState({ phase: "checking" });
-                  setKeyAttempt((attempt) => attempt + 1);
-                }}>{t("重新验证")}</TextButton>}>{t(keyState.message)}。{keyAdvice(provider, keyState.message)}</Notice>
-                : keyState.phase === "checking" ? t("正在验证…")
-                : keyState.phase === "ok" ? <span class="onb-ok"><Icon name="check" size={12} weight={2.6} />{t("连上了，TA 可以开始思考了")}</span>
-                : undefined}
+              hint={<>
+                {keyState.phase === "error"
+                  ? <Notice action={<TextButton disabled={!checkable} onClick={() => {
+                    setKeyState({ phase: "checking" });
+                    setKeyAttempt((attempt) => attempt + 1);
+                  }}>{t("重新验证")}</TextButton>}>{t(keyState.message)}。{keyAdvice(provider, keyState.message)}</Notice>
+                  : keyState.phase === "checking" ? <span>{t("正在验证…")}</span>
+                  : keyState.phase === "ok" ? <span class="onb-ok"><Icon name="check" size={12} weight={2.6} />{t("连上了，TA 可以开始思考了")}</span>
+                  : null}
+                {provider.keyUrl && (
+                  <span class="onb-direct-link">
+                    {t("获取地址：")}
+                    <a href={provider.keyUrl} target="_blank" rel="noopener" onClick={(event) => event.stopPropagation()}>
+                      {displayUrl(provider.keyUrl)}{"\u00a0↗"}
+                    </a>
+                    {provider.id === "qwen"
+                      ? t("（打开即北京区密钥页，点「创建 API-KEY」复制即可）")
+                      : provider.activate ? t("（打开即密钥页；创建后还需{{step}}）", { step: t(provider.activate) }) : ""}
+                  </span>
+                )}
+              </>}
             >
               <span class="onb-key">
                 <input class={`ui-input${keyState.phase === "ok" ? " ui-input--ok" : ""}`} type={showKey ? "text" : "password"} autocomplete="off"
@@ -539,6 +559,39 @@ export function OnboardingApp({ initialStep = "look" }: { initialStep?: Onboardi
                 <button type="button" class="onb-key__toggle" onClick={() => setShowKey(!showKey)}>{showKey ? t("隐藏") : t("显示")}</button>
               </span>
             </Field>
+            {bailianDecision && (
+              <div class="onb-workspace-box">
+                <label class="onb-workspace-box__head" for="onb-bailian-workspace">
+                  <span>{t("百炼业务空间 ID")}</span>
+                  <Badge tone={jevState.phase === "ok" ? "ok" : "warn"}>
+                    {jevState.phase === "ok" ? t("已解锁实时表情动作") : t("可选 · 解锁实时表情动作")}
+                  </Badge>
+                </label>
+                <p class="onb-workspace-box__desc">
+                  {t("填写后启用百炼决策模型，解锁说话时的实时表情与肢体动作，并让 TA 更灵动地判断何时搭话、怎么回应；不填也能正常使用，后续可在「设置 › 决策模型」里补填。")}
+                </p>
+                <input id="onb-bailian-workspace" class={`ui-input${jevState.phase === "ok" ? " ui-input--ok" : ""}`} type="text" autocomplete="off"
+                  spellcheck={false} placeholder={t("例如 llm-xxxx 或 ws-xxxx（没有可先跳过）")} value={workspace}
+                  onInput={(event) => setWorkspace(event.currentTarget.value)} />
+                {jevState.phase === "error" ? (
+                  <Notice action={<TextButton disabled={!jevCheckable} onClick={() => {
+                    setJevState({ phase: "checking" });
+                    setJevAttempt((attempt) => attempt + 1);
+                  }}>{t("重新验证")}</TextButton>}>{t(jevState.message)}</Notice>
+                ) : jevState.phase === "ok" ? (
+                  <span class="onb-ok"><Icon name="check" size={12} weight={2.6} />{t("已连上决策模型，实时表情与动作已解锁")}</span>
+                ) : jevState.phase === "checking" ? (
+                  <span class="onb-workspace-box__status">{t("正在验证…")}</span>
+                ) : decisionValue ? (
+                  <span class="onb-workspace-box__status">{t("先粘贴上方 API Key，会自动验证业务空间 ID")}</span>
+                ) : null}
+                <span class="onb-direct-link">
+                  {t("获取地址：")}
+                  <a href={BAILIAN_WORKSPACE_URL} target="_blank" rel="noopener">{displayUrl(BAILIAN_WORKSPACE_URL)}{"\u00a0↗"}</a>
+                  {t("（打开即业务空间页，直接复制「业务空间 ID」即可）")}
+                </span>
+              </div>
+            )}
             <div class="onb-key-meta">
               <TextButton aria-expanded={keyHelp} onClick={() => setKeyHelp(!keyHelp)}>{t("什么是 API Key，怎么拿到？")}</TextButton>
               <span><Icon name="lock" size={12} /> {t("只保存在这台电脑上")}</span>
@@ -567,10 +620,10 @@ export function OnboardingApp({ initialStep = "look" }: { initialStep?: Onboardi
             {level === "full" && (
               <p class="onb-note"><Icon name="bolt" size={12} /> {t("主动陪伴会一直看屏幕、在后台想事情，对话和推理模型大约每小时消耗 100 万 token 以上。想省一点可以选「语音聊天」或「打字聊天」，随时能在 设置 › 陪伴 里改。")}</p>
             )}
-            {level === "full" && (
+            {level === "full" && !bailianDecision && (
               <div class="onb-jev">
                 <Field
-                  label={bailianDecision ? t("百炼业务空间 ID（可选，没有就跳过）") : t("决策模型 Jev 的 API Key（可选，没有就跳过）")}
+                  label={t("决策模型 Jev 的 API Key（可选，没有就跳过）")}
                   hint={<>
                     {jevState.phase === "error" ? <Notice action={<TextButton disabled={!jevCheckable} onClick={() => {
                       setJevState({ phase: "checking" });
@@ -578,23 +631,21 @@ export function OnboardingApp({ initialStep = "look" }: { initialStep?: Onboardi
                     }}>{t("重新验证")}</TextButton>}>{t(jevState.message)}</Notice>
                       : jevState.phase === "ok" ? <span class="onb-ok"><Icon name="check" size={12} weight={2.6} />{t("连上了")}</span>
                       : jevState.phase === "checking" ? t("正在验证…") : null}
-                    {bailianDecision ? (
-                      <span class="onb-jev__about">{t("决策模型专门帮 TA 拿主意：什么时候该开口、说话配什么表情。它用上一步的百炼 Key，只要再填业务空间 ID。不填也能主动陪伴，由上一步的 AI 服务来判断；以后也能在 设置 › 决策模型 里加。业务空间 ID 在")}<a href="https://bailian.console.aliyun.com/cn-beijing/settings/workspace" target="_blank" rel="noopener">{t("百炼的业务空间页面")}</a>{t("能看到。")}</span>
-                    ) : (
-                      <span class="onb-jev__about">{t("决策模型专门帮 TA 拿主意：什么时候该开口、说话配什么表情。不填也能主动陪伴，由上一步的 AI 服务来判断；以后也能在 设置 › 决策模型 里加，也可以用百炼的。想用 Jev 的话：在")}<a href="https://typesafe.ai/" target="_blank" rel="noopener">typesafe.ai</a> {t("注册登录，到")}<a href="https://console.typesafe.ai/keys" target="_blank" rel="noopener">{t("控制台的 Keys 页面")}</a> {t("创建一个。")}</span>
-                    )}
+                    <span class="onb-jev__about">
+                      {t("填写后可解锁说话时的实时表情与肢体动作，并让 TA 更准地判断何时搭话。不填也能主动陪伴，由上一步的 AI 服务来判断；以后也能在 设置 › 决策模型 里加（也支持百炼，接口兼容 {{endpoint}}）。", { endpoint: displayUrl(JEV_ENDPOINT) })}
+                    </span>
+                    <span class="onb-direct-link">
+                      {t("获取地址：")}
+                      <a href={JEV_KEYS_URL} target="_blank" rel="noopener" onClick={(event) => event.stopPropagation()}>{displayUrl(JEV_KEYS_URL)}{"\u00a0↗"}</a>
+                      {t("（登录后创建 Key 粘贴即可）")}
+                    </span>
                   </>}
                 >
-                  {bailianDecision ? (
-                    <input class={`ui-input${jevState.phase === "ok" ? " ui-input--ok" : ""}`} type="text" autocomplete="off"
-                      spellcheck={false} placeholder={t("例如 ws-xxxx 或 llm-xxxx")} value={workspace} onInput={(event) => setWorkspace(event.currentTarget.value)} />
-                  ) : (
-                    <span class="onb-key">
-                      <input class={`ui-input${jevState.phase === "ok" ? " ui-input--ok" : ""}`} type={showKey ? "text" : "password"} autocomplete="off"
-                        spellcheck={false} placeholder={t("有的话粘贴到这里")} value={jevApiKey} onInput={(event) => setJevApiKey(event.currentTarget.value)} />
-                      <button type="button" class="onb-key__toggle" onClick={() => setShowKey(!showKey)}>{showKey ? t("隐藏") : t("显示")}</button>
-                    </span>
-                  )}
+                  <span class="onb-key">
+                    <input class={`ui-input${jevState.phase === "ok" ? " ui-input--ok" : ""}`} type={showKey ? "text" : "password"} autocomplete="off"
+                      spellcheck={false} placeholder={t("有的话粘贴到这里")} value={jevApiKey} onInput={(event) => setJevApiKey(event.currentTarget.value)} />
+                    <button type="button" class="onb-key__toggle" onClick={() => setShowKey(!showKey)}>{showKey ? t("隐藏") : t("显示")}</button>
+                  </span>
                 </Field>
               </div>
             )}
@@ -690,10 +741,12 @@ function KeyHelp({ provider }: { provider: (typeof AI_PROVIDERS)[number] }) {
     <div class="onb-help">
       <span class="onb-help__lead">{t("API Key 是 AI 服务发给你的一串密码，TA 靠它去「{{provider}}」那里思考。按用量付费，新账号一般有免费额度，日常聊天花不了多少。", { provider: t(provider.label) })}</span>
       <ol>
-        <li>{t("打开")}<a href={provider.keyUrl} target="_blank" rel="noopener">{provider.keySite ? t(provider.keySite) : ""}</a>{t("，用手机号注册登录（可能要实名认证）")}</li>
-        <li>{t("找到「API Key」页面，点「创建 API Key」")}</li>
+        <li>{t("直达密钥页：")}<a href={provider.keyUrl} target="_blank" rel="noopener">{displayUrl(provider.keyUrl)}{"\u00a0↗"}</a>{t("，手机号注册登录（首次可能要实名认证）")}</li>
+        <li>{t("在打开的页面直接点「创建 API Key」，复制生成的字符串粘贴到上方框里")}</li>
         {provider.activate && <li>{t(provider.activate)}</li>}
-        <li>{t("复制那一串字符，回来粘贴到上面的框里")}</li>
+        {provider.id === "qwen" && (
+          <li>{t("顺手打开业务空间页：")}<a href={BAILIAN_WORKSPACE_URL} target="_blank" rel="noopener">{displayUrl(BAILIAN_WORKSPACE_URL)}{"\u00a0↗"}</a>{t("，复制「业务空间 ID」填到下方即可解锁实时表情与动作")}</li>
+        )}
       </ol>
     </div>
   );

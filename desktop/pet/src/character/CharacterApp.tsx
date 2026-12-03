@@ -16,6 +16,7 @@ import type {
 } from "../shared/contracts";
 import { readableError } from "../onboarding/flow";
 import { withChanges } from "../settings-next/model";
+import { BAILIAN_API_KEY_URL } from "../shared/decision-model";
 import { cloudVoiceService } from "../shared/voice-service";
 import { CharacterStage } from "../onboarding/CharacterStage";
 import { Badge, Chip, Dialog, Field, Notice, PillButton, TextButton } from "../ui/components";
@@ -378,7 +379,9 @@ function VoiceService({ voice, name, onSwitch, onKey }: {
             onKeyDown={(event) => { if (event.key === "Enter") void saveKey(); }} />
           <PillButton size="sm" icon="check" disabled={busy || !key.trim()} onClick={() => void saveKey()}>{busy ? t("正在保存…") : t("保存并换上")}</PillButton>
           {askingKey && <TextButton onClick={() => { setAskingKey(false); setMessage(null); }}>{t("取消")}</TextButton>}
-          <a class="ui-text-button" href="https://bailian.console.aliyun.com/?tab=model#/api-key" target="_blank" rel="noopener">{t("去阿里云百炼获取 Key")}</a>
+          <a class="ui-text-button" href={BAILIAN_API_KEY_URL} target="_blank" rel="noopener">
+            {t("去阿里云百炼获取 Key")}（{BAILIAN_API_KEY_URL.replace(/^https?:\/\//u, "")} ↗）
+          </a>
         </div>
       ) : cloud && (
         <div class="cp-row">

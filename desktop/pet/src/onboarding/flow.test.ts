@@ -108,9 +108,9 @@ describe("onboardingConfiguration", () => {
     expect("secrets" in value && (value as { secrets: unknown }).secrets).not.toHaveProperty("homeAssistantToken");
   });
 
-  it("connects the decision model it was given: 百炼 through 千问's key, otherwise Jev", () => {
+  it("connects the decision model it was given: 百炼 through 千问's key across companion levels, otherwise Jev", () => {
     const bailian = onboardingConfiguration(current, { service, level: "full", name: "小鱼", audioSupported: true,
-      bailianWorkspaceId: " ws-1234 ", jevApiKey: "jev-1" });
+      bailianWorkspaceId: " https://ws-1234.cn-beijing.maas.aliyuncs.com/compatible-mode/v1 ", jevApiKey: "jev-1" });
     expect(bailian.experimentalCompanion).toMatchObject({ decisionProvider: "bailian", bailianWorkspaceId: "ws-1234" });
     expect(bailian.secrets?.jevApiKey).toBeUndefined();
     const doubao = AI_PROVIDERS.find((item) => item.id === "doubao")!;
@@ -120,7 +120,7 @@ describe("onboardingConfiguration", () => {
     expect(jev.experimentalCompanion?.bailianWorkspaceId).toBeUndefined();
     expect(jev.secrets?.jevApiKey).toBe("jev-1");
     const voice = onboardingConfiguration(current, { service, level: "voice", name: "小鱼", audioSupported: true, bailianWorkspaceId: "ws-1234" });
-    expect(voice.experimentalCompanion?.decisionProvider).toBeUndefined();
+    expect(voice.experimentalCompanion).toMatchObject({ decisionProvider: "bailian", bailianWorkspaceId: "ws-1234" });
   });
 
   it("maps companion levels to voice and senses, never enabling operation perception", () => {
