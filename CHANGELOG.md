@@ -6,6 +6,13 @@ tulpa 的用户可感知变化记录在这里。
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-03
+
+### Changed
+
+- 首次引导在填写阿里云百炼 API Key 时同屏提供业务空间 ID 输入框，明确标注填写后可解锁说话实时表情与肢体动作，并在打字、语音、主动陪伴所有模式下生效。
+- 引导页、设置页与角色语音页直接展示百炼北京区密钥页、业务空间页及火山方舟密钥页的具体直达网址，同时支持直接粘贴百炼专属域名自动提取空间 ID。
+
 ## [0.1.3] - 2026-12-02
 
 ### Changed
@@ -34,7 +41,8 @@ tulpa 的用户可感知变化记录在这里。
 
 - 第一个公开版本。
 
-[Unreleased]: https://github.com/ymybxx/tulpa/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/ymybxx/tulpa/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/ymybxx/tulpa/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ymybxx/tulpa/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ymybxx/tulpa/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ymybxx/tulpa/compare/v0.1.0...v0.1.1
