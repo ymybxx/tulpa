@@ -201,9 +201,9 @@ function validateVisualAttribute(
   value: unknown,
   category: TextureVisualAttributeCategory,
 ): TextureVisualAttribute {
-  const raw = record(value, `${category} attribute`);
-  const description = requiredString(raw.description, `${category}.description`, 360);
-  return { description };
+  // Some models return the description directly even in JSON mode.
+  const description = typeof value === "string" ? value : record(value, `${category} attribute`).description;
+  return { description: requiredString(description, `${category}.description`, 360) };
 }
 
 function validateRegions(

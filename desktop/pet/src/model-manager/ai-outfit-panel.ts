@@ -483,7 +483,6 @@ export class AiOutfitPanel {
     syncStart();
     start.addEventListener("click", () => void this.understand());
     footer.append(note);
-    // When understanding failed, the error offers drawing as written; the way to do it is right here.
     if (this.understandFailed && plan.status === "ok") {
       const raw = bindLocalizedText(button("", "le-link le-link--muted"), "不用理解，按原话画");
       raw.disabled = this.busy || this.imageReady === false || !this.prompt.trim();
@@ -1110,7 +1109,7 @@ export class AiOutfitPanel {
       this.optimization = result;
       this.step = "confirm";
     } catch (error) {
-      this.error = `AI 没理解成：${errorText(error)}。可以直接按原话画`;
+      this.error = errorText(error);
       this.understandFailed = true;
       this.optimization = null;
       this.step = "pick";
