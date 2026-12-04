@@ -265,6 +265,7 @@ let perceptionConfiguration: DesktopPerceptionConfiguration | null = null;
 /** The senses as last published, so the menu-bar menu shows them without waiting. */
 let latestSenses: SensesSnapshot | null = null;
 let perceptionPausedBySystem = false;
+let windowsScreenCaptureProtected = true;
 let perceptionSyncGeneration = 0;
 let initializationComplete = false;
 let requestedMainView: DesktopMainView = "chat";
@@ -323,6 +324,9 @@ void app.whenReady().then(async () => {
     app.setAppUserModelId("app.tulpa.desktop");
     const native = loadPetApplicationActivation();
     if (!native.initializeHostJob?.()) throw new Error("无法初始化 Windows 后台进程管理");
+    if (!native.protectHostWindowsFromCapture?.()) {
+      console.warn("[perception] Windows 原生浮窗截图保护未启用");
+    }
     configureProcessJobs(native as unknown as NativeProcessJobs);
   }
   const userData = app.getPath("userData");
@@ -1831,8 +1835,13 @@ async function createPetWindow(): Promise<void> {
   if (process.platform === "darwin" || process.platform === "win32") {
     const nativeInput = loadPetApplicationActivation();
     petNativeInput = nativeInput;
-    if (process.platform === "win32" && !nativeInput.setNonActivating?.(petWindow.getNativeWindowHandle())) {
-      throw new Error("无法配置桌宠的 Windows 窗口交互");
+    if (process.platform === "win32") {
+      const handle = petWindow.getNativeWindowHandle();
+      if (!nativeInput.setNonActivating?.(handle)) {
+        throw new Error("无法配置桌宠的 Windows 窗口交互");
+      }
+      nativeInput.registerWindowForCapture?.(handle);
+      petWindow.setContentProtection(windowsScreenCaptureProtected);
     }
     if (process.platform === "darwin") petPanelFocus = new PetPanelFocus(petWindow, nativeInput);
     // Pointer positions are measured against the panel, not the whole stage.
@@ -1874,6 +1883,7 @@ async function createPetWindow(): Promise<void> {
   petWindowLifecycle.bind(petWindow);
   petChatWindow = new PetChatWindow({
     pet: stage,
+    stageWindow: petWindow,
     preferencePath: path.join(app.getPath("userData"), "pet-chat-ui.json"),
     load: loadRenderer,
     openHistory: () => runSafely(openMainWindow("chat"), "打开聊天记录"),
@@ -1969,6 +1979,10 @@ async function createMainWindow(): Promise<void> {
     backgroundColor: "#111816",
     webPreferences: rendererPreferences("main"),
   });
+  if (process.platform === "win32") {
+    loadPetApplicationActivation().registerWindowForCapture?.(mainWindow.getNativeWindowHandle());
+    mainWindow.setContentProtection(windowsScreenCaptureProtected);
+  }
   // The management window is opened occasionally. Destroying it on close
   // releases its Chromium renderer; openMainWindow recreates it on demand.
   mainWindow.on("close", () => {
@@ -2268,12 +2282,25 @@ async function syncPerceptionConfiguration(
     mainWindow?.webContents.send("desktop:perception:configuration", perceptionConfiguration);
     tray?.setContextMenu(desktopMenu());
   }
+  const syncGeneration = ++perceptionSyncGeneration;
   if (process.platform === "win32") {
+    const protectWindows = configuration.screenPerceptionEnabled
+      && configuration.excludeFishMemoryFromScreenCapture;
+    if (!protectWindows && windowsScreenCaptureProtected) {
+      // Release the windows only after the old capture session and its cached texture have stopped.
+      await perception.stop("正在停止上一轮屏幕采集");
+      if (syncGeneration !== perceptionSyncGeneration) return;
+    }
+    windowsScreenCaptureProtected = protectWindows;
+    petWindow?.setContentProtection(protectWindows);
+    mainWindow?.setContentProtection(protectWindows);
+    // Windows can update an owned HUD's affinity when its stage changes.
     for (const window of BrowserWindow.getAllWindows()) {
-      window.setContentProtection(configuration.excludeFishMemoryFromScreenCapture);
+      if (window !== petWindow && window !== mainWindow) {
+        window.setContentProtection(configuration.excludeFishMemoryFromScreenCapture);
+      }
     }
   }
-  const syncGeneration = ++perceptionSyncGeneration;
   if (exclusionChanged) {
     environmentHistoryRecorder?.clearCapturedWindow();
     await environmentFrameCoordinator?.clearFrame();

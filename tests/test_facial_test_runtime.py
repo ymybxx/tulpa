@@ -31,20 +31,25 @@ def write_configuration(
                     "text": [{"id": "broken-unused"}],
                 },
                 "experimentalCompanion": {"model": jev_model},
-            }
-        )
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
     )
     (directory / "secrets.json").write_text(
         json.dumps(
-            {"values": {"modelApiKeys": {"s": speech_key}, "jevApiKey": "jev-secret"}}
-        )
+            {"values": {"modelApiKeys": {"s": speech_key}, "jevApiKey": "jev-secret"}},
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
     )
 
 
 def test_jev_only_configuration_ignores_absent_or_incomplete_reasoning(tmp_path):
-    write_configuration(tmp_path)
+    write_configuration(tmp_path, jev_model="表情🙂", speech_key="测试密钥🙂")
     config = providers.load_configuration(tmp_path, require_reasoning=False)
-    assert config.jev_model == "fixture-jev"
+    assert config.jev_model == "表情🙂"
+    assert config.speech_key == "测试密钥🙂"
     assert config.tts_voice == "longanxiaoxin"
     assert config.reasoning_url == config.reasoning_model == config.reasoning_key == ""
     assert "reasoningModel" not in config.public()

@@ -22,6 +22,8 @@ export interface PetMouseMonitor {
 
 export interface WindowsNativeWindowSupport {
   initializeHostJob?(): boolean;
+  protectHostWindowsFromCapture?(): boolean;
+  registerWindowForCapture?(handle: Buffer): boolean;
   setNonActivating?(handle: Buffer): boolean;
   attachProcessToJob?(pid: number): boolean;
   terminateProcessJob?(pid: number): boolean;
