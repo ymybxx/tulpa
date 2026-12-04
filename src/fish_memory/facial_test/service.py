@@ -111,12 +111,15 @@ class DemoRunner:
                     },
                     ensure_ascii=False,
                     indent=2,
-                )
+                ),
+                encoding="utf-8",
             )
             (output / "request.json").write_text(
-                json.dumps(request, ensure_ascii=False, indent=2)
+                json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8"
             )
-        journal = (output / "events.jsonl").open("w") if output else None
+        journal = (
+            (output / "events.jsonl").open("w", encoding="utf-8") if output else None
+        )
         errors = 0
         pcm_by_segment: dict[int, bytes] = {}
 
@@ -512,7 +515,8 @@ async def batch(
             },
             ensure_ascii=False,
             indent=2,
-        )
+        ),
+        encoding="utf-8",
     )
     for attempt in range(repeat):
         for case in CASES:
@@ -546,7 +550,7 @@ async def batch(
                 flush=True,
             )
             (output / "summary.json").write_text(
-                json.dumps(summary, ensure_ascii=False, indent=2)
+                json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
             )
 
 
@@ -589,7 +593,7 @@ def main() -> None:
         try:
             if args.batch:
                 parameters = (
-                    json.loads(args.parameters.read_text())
+                    json.loads(args.parameters.read_text(encoding="utf-8"))
                     if args.parameters
                     else standard_parameters()
                 )

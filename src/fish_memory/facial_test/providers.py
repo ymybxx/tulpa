@@ -78,8 +78,10 @@ def load_configuration(
     directory = directory or (
         Path.home() / "Library/Application Support/fish-memory-desktop"
     )
-    configuration = json.loads((directory / "config.json").read_text())
-    secrets = json.loads((directory / "secrets.json").read_text())["values"]
+    configuration = json.loads((directory / "config.json").read_text(encoding="utf-8"))
+    secrets = json.loads((directory / "secrets.json").read_text(encoding="utf-8"))[
+        "values"
+    ]
     keys = secrets.get("modelApiKeys", {})
     assigned = configuration.get("modelAssignments", {})
     reasoning = (

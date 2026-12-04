@@ -3,7 +3,8 @@ import type { PerceptionCapabilityReport, PerceptionManagerStatus } from "./perc
 const REASONS = new Set([
   "screen_recording_permission_required", "display_not_found", "screen_capture_start_failed",
   "screen_capture_stop_failed", "screen_capture_stopped", "screen_capture_unavailable",
-  "screen_capture_filter_update_failed",
+  "screen_capture_filter_update_failed", "self_exclusion_unavailable",
+  "desktop_locked_or_unavailable", "windows_graphics_capture_unavailable",
   "system_audio_starting", "system_audio_capture_start_failed", "system_audio_capture_stopped",
   "system_audio_filter_update_failed", "system_audio_waiting_for_cleanup",
   "system_audio_cleanup_failed", "core_audio_process_tap_start_failed",

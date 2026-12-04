@@ -24,6 +24,8 @@ export type QuickAppAction =
 interface Options {
   /** TA's panel: its bounds on screen, and move / resize / show / hide. */
   pet: Pick<PetStage, "getBounds" | "isVisible" | "isDestroyed" | "on" | "removeListener">;
+  /** The native window that draws TA's stage. */
+  stageWindow: BrowserWindow;
   preferencePath: string;
   load(window: BrowserWindow, file: string): Promise<void>;
   openHistory(): void;
@@ -87,17 +89,20 @@ export class PetChatWindow {
 
   constructor(private readonly options: Options) {
     this.writer = new LatestAtomicFileWriter(options.preferencePath);
+    const isWindows = process.platform === "win32";
     this.window = new BrowserWindow({
       width: 340, height: 320, show: false, transparent: true, frame: false,
-      focusable: process.platform !== "win32",
+      // Windows ignores relative always-on-top levels. An owned window stays
+      // above its stage even when the stage is raised, without taking focus.
+      parent: isWindows ? options.stageWindow : undefined,
+      focusable: !isWindows,
       type: process.platform === "darwin" ? "panel" : undefined,
       acceptFirstMouse: true, hasShadow: false, alwaysOnTop: true, skipTaskbar: true,
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
       backgroundColor: "#00000000",
       webPreferences: { preload: path.join(__dirname, "pet-chat-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: true },
     });
-    // One step above the pet's own level (floating + 1), so the pet never
-    // covers the cards, even after a click brings the pet window forward.
+    // macOS keeps independent panels ordered using their floating levels.
     this.window.setAlwaysOnTop(true, "floating", 2);
     this.window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     this.window.setIgnoreMouseEvents(true, { forward: true });

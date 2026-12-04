@@ -7,6 +7,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <set>
 #include <thread>
 
 namespace {
@@ -18,6 +19,8 @@ struct Bridge {
   std::thread thread;
   DWORD thread_id = 0;
   HHOOK hook{};
+  HHOOK capture_protection_hook{};
+  std::set<HWND> managed_capture_windows;
   bool started = false;
   std::map<DWORD, HANDLE> jobs;
   HANDLE host_job{};
@@ -38,6 +41,44 @@ HWND window_arg(napi_env env, napi_callback_info info) {
 void deliver(napi_env env, napi_value callback, void*, void*) {
   if (!env || !callback) return;
   napi_value receiver; napi_get_undefined(env, &receiver); napi_call_function(env, receiver, callback, 0, nullptr, nullptr);
+}
+void protect_window_from_capture(HWND window) {
+  if (GetAncestor(window, GA_ROOT) != window) return;
+  DWORD affinity = WDA_NONE;
+  if (!GetWindowDisplayAffinity(window, &affinity) || affinity != WDA_EXCLUDEFROMCAPTURE) {
+    SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE);
+  }
+}
+LRESULT CALLBACK protect_new_window(int code, WPARAM sent, LPARAM data) {
+  if (code == HC_ACTION) {
+    const auto& message = *reinterpret_cast<const CWPSTRUCT*>(data);
+    const bool showing = message.message == WM_SHOWWINDOW && message.wParam != FALSE;
+    const bool positioning = message.message == WM_WINDOWPOSCHANGING && message.lParam &&
+      (reinterpret_cast<const WINDOWPOS*>(message.lParam)->flags & SWP_SHOWWINDOW);
+    if (active && active->managed_capture_windows.contains(message.hwnd)) {
+      if (message.message == WM_NCDESTROY) active->managed_capture_windows.erase(message.hwnd);
+    } else if (showing || positioning) {
+      protect_window_from_capture(message.hwnd);
+    }
+  }
+  return CallNextHookEx(nullptr, code, sent, data);
+}
+napi_value protect_host_windows(napi_env env, napi_callback_info) {
+  auto* bridge = state(env);
+  if (!bridge->capture_protection_hook) {
+    // IMEs can show top-level windows on Electron's UI thread without a
+    // BrowserWindow. Mark them before they are shown so capture can continue.
+    bridge->capture_protection_hook = SetWindowsHookExW(
+      WH_CALLWNDPROC, protect_new_window, nullptr, GetCurrentThreadId());
+  }
+  return boolean(env, bridge->capture_protection_hook != nullptr);
+}
+napi_value register_window_for_capture(napi_env env, napi_callback_info info) {
+  const HWND window = window_arg(env, info);
+  if (!window || GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId()) return boolean(env, false);
+  // The Electron main process sets this window's affinity with screen awareness.
+  state(env)->managed_capture_windows.insert(window);
+  return boolean(env, true);
 }
 LRESULT CALLBACK mouse_hook(int code, WPARAM message, LPARAM data) {
   if (code >= 0 && active) {
@@ -158,6 +199,7 @@ napi_value terminate_job(napi_env env, napi_callback_info info) {
 }
 void cleanup(napi_env, void* data, void*) {
   auto* bridge = static_cast<Bridge*>(data);
+  if (bridge->capture_protection_hook) UnhookWindowsHookEx(bridge->capture_protection_hook);
   if (bridge->thread.joinable()) { PostThreadMessageW(bridge->thread_id, WM_QUIT, 0, 0); bridge->thread.join(); }
   active = nullptr;
   if (bridge->movement) napi_release_threadsafe_function(bridge->movement, napi_tsfn_abort);
@@ -178,6 +220,8 @@ NAPI_MODULE_INIT() {
     {"restore", nullptr, no_restore, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"resignKeyWindow", nullptr, resign_window, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"setCursor", nullptr, set_cursor, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"protectHostWindowsFromCapture", nullptr, protect_host_windows, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"registerWindowForCapture", nullptr, register_window_for_capture, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"setNonActivating", nullptr, nonactivating_window, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"startMouseMonitor", nullptr, start_monitor, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"stopMouseMonitor", nullptr, stop_monitor, nullptr, nullptr, nullptr, napi_default, nullptr},
