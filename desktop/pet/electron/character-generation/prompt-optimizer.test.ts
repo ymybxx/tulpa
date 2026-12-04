@@ -102,6 +102,25 @@ describe("TexturePromptOptimizer", () => {
     expect(body.max_tokens).toBe(2_500 + 80 * 2);
   });
 
+  it.each([
+    {
+      body: JSON.stringify({ error: { code: "Arrearage", type: "Arrearage", message: "Access denied" } }),
+      expected: "千问因阿里云账号欠费暂停调用。请到阿里云「费用与成本」检查账单",
+    },
+    { body: "Bad Request", expected: "提示词优化失败 (400)" },
+  ])("reports the actionable cause of a failed design request ($expected)", async ({ body, expected }) => {
+    const fetcher = vi.fn(async () => new Response(body, { status: 400 }));
+    const optimizer = new TexturePromptOptimizer({
+      baseUrl: "https://example.test/v1",
+      model: "vision-model",
+      apiKey: "test-key",
+      fetcher,
+    });
+
+    await expect(optimizer.optimize(request(), visualContext)).rejects.toThrow(expected);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("asks for source-bounded visual profiles instead of free-form region instructions", async () => {
     const fetcher = vi.fn(async () => optimizerResponse(rawSpec()));
     const result = await new TexturePromptOptimizer({
@@ -184,6 +203,26 @@ describe("TexturePromptOptimizer", () => {
     expect(result.spec.styleProfiles[0]?.attributes.palette).toEqual({
       description: "低饱和浅粉主色，暖粉阴影和柔和近白高光",
     });
+  });
+
+  it("keeps plain-text palette descriptions from the model in the confirmation step", async () => {
+    const spec = rawSpec();
+    const profile = spec.styleProfiles[0]!;
+    const palette = "深紫、暗黑、暗金与暗红为主色调，低饱和度，阴影深邃，高光微弱";
+    const fetcher = vi.fn(async () => optimizerResponse({
+      ...spec,
+      styleProfiles: [{ ...profile, attributes: { ...profile.attributes, palette } }],
+      regions: spec.regions.map((region) => ({ ...region, clauseIds: ["C1"] })),
+    }));
+    const result = await new TexturePromptOptimizer({
+      baseUrl: "https://example.test/v1",
+      model: "test-model",
+      apiKey: "secret-key",
+      fetcher,
+    }).optimize({ ...request(), prompt: "换成暗黑魔女风" }, visualContext);
+
+    expect(result.spec.styleProfiles[0]?.attributes.palette).toEqual({ description: palette });
+    expect(result.optimizedPrompt).toContain(palette);
   });
 
   it("uses the same visual-spec shape when external references are present", async () => {

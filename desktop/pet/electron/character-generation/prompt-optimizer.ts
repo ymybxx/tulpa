@@ -111,7 +111,13 @@ export class TexturePromptOptimizer {
           signal: controller.signal,
         },
       );
-      if (!response.ok) throw new Error(`提示词优化失败 (${response.status})`);
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null) as { error?: { code?: unknown } } | null;
+        if (failure?.error?.code === "Arrearage") {
+          throw new Error("千问因阿里云账号欠费暂停调用。请到阿里云「费用与成本」检查账单");
+        }
+        throw new Error(`提示词优化失败 (${response.status})`);
+      }
       const payload = await response.json() as ChatCompletionResponse;
       const content = payload.choices?.[0]?.message?.content;
       if (typeof content !== "string") throw new Error("LLM 没有返回可用的视觉规格");
