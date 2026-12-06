@@ -15,6 +15,7 @@ describe("quick panel tiles", () => {
     expect(parseQuickAction({ type: "tiles", tiles: ["chat", "nope"] })).toBeNull();
     expect(parseQuickAction({ type: "look", id: "" })).toBeNull();
     expect(parseQuickAction({ type: "edit", editing: "yes" })).toBeNull();
+    expect(parseQuickAction({ type: "update" })).toEqual({ type: "update" });
     expect(parseQuickAction({ type: "quit" })).toEqual({ type: "quit" });
     expect(parseQuickAction(null)).toBeNull();
   });

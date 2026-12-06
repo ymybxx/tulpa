@@ -19,7 +19,7 @@ export interface QuickInfo { speaker: boolean; character: string | null; petStat
 /** Quick panel actions the app carries out; the HUD handles its own (bubbles, composer, tile layout). */
 export type QuickAppAction =
   | { type: "tile"; key: "speaker" | "passthrough" | "chat" | "settings" }
-  | Extract<QuickAction, { type: "look" | "hide" | "main" | "quit" }>;
+  | Extract<QuickAction, { type: "look" | "hide" | "main" | "update" | "quit" }>;
 
 interface Options {
   /** TA's panel: its bounds on screen, and move / resize / show / hide. */
@@ -75,6 +75,7 @@ export class PetChatWindow {
   private sensePanel: SensePanel = "closed";
   private senseNote = "";
   private readiness: PetChatState["readiness"] = null;
+  private update: PetChatState["update"] = null;
   private quickTiles: QuickTileKey[] = parseQuickTiles(undefined);
   private quick: { rect: Rect; edge: "top" | "bottom"; editing: boolean; info: QuickInfo } | null = null;
   private lastState = "";
@@ -236,6 +237,11 @@ export class PetChatWindow {
     this.readiness = value && value.state !== "ready" ? { state: value.state, text: value.text, detail: value.detail } : null;
     this.publish();
     this.pointer(screen.getCursorScreenPoint());
+  }
+
+  setUpdate(value: PetChatState["update"]): void {
+    this.update = value ?? null;
+    this.publish();
   }
 
   /** Latest sense states, and a one-line hint shown in the panel (e.g. after opening System Settings). */
@@ -416,7 +422,7 @@ export class PetChatWindow {
       // Hand focus straight from the panel to the composer; giving it back to the
       // previous app in between races the reactivation and leaves typing elsewhere.
       case "compose": this.editing = true; this.closeQuick(); this.openComposer(); return;
-      case "look": case "hide": case "main": case "quit":
+      case "look": case "hide": case "main": case "update": case "quit":
         this.closeQuick();
         await this.options.quickAction?.(action);
         return;
@@ -546,7 +552,7 @@ export class PetChatWindow {
     const state: PetChatState = { layout: this.layout, entryVisible: this.hudShown, editing: this.editing,
       bubbleText: this.text, bubbleNote: this.note, bubbleStatus: this.textStatus, bubbleVisible,
       senses: this.senses, sensePanel: this.hudShown ? this.sensePanel : "closed", senseNote: this.senseNote,
-      readiness: this.readiness, quick: this.quickView() };
+      readiness: this.readiness, update: this.update, quick: this.quickView() };
     const serialized = JSON.stringify(state);
     if (serialized !== this.lastState) { this.lastState = serialized; this.window.webContents.send("pet:chat:state", state); }
     // Shown whenever TA is, even with nothing on it (the page draws nothing and

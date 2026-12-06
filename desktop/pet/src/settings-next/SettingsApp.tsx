@@ -218,7 +218,7 @@ export function SettingsApp() {
           {SETTINGS_SECTIONS.map((item, index) => {
             const dot = (item.id === "permissions" && permissionMissing)
               || (item.id === "companion" && readiness?.state === "failed")
-              || (item.id === "general" && (update?.state === "ready" || update?.state === "available"));
+              || (item.id === "general" && (update?.state === "ready" || update?.state === "available" || update?.state === "downloading"));
             const starts = index > 0 && SETTINGS_SECTIONS[index - 1]!.group !== item.group;
             return (
               <button type="button" class={`sn-menu__item${starts ? " sn-menu__item--group" : ""}`} aria-current={item.id === section ? "page" : undefined} onClick={() => setSection(item.id)}>
@@ -246,6 +246,7 @@ export function SettingsApp() {
         </header>
         <div class="sn-panel__body">
           {notice && <Notice tone="warn">{t(notice)}</Notice>}
+          {!logsOpen && section !== "general" && <UpdateStrip update={update} />}
           {logsOpen && <LogsView retentionDays={view.llmLogRetentionDays ?? 7} />}
           {!logsOpen && section === "ai" && <AiSection {...props} />}
           {!logsOpen && section === "jev" && <JevSection {...props} />}
@@ -776,6 +777,105 @@ function ExportDiagnosticsButton({ diagnostics }: { diagnostics: DiagnosticsExpo
   );
 }
 
+const RELEASE_TAG_BASE = "https://github.com/ymybxx/tulpa/releases/tag/v";
+const RELEASES_LATEST_URL = "https://github.com/ymybxx/tulpa/releases/latest";
+
+function updateReleaseUrl(version?: string): string {
+  return version && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)
+    ? `${RELEASE_TAG_BASE}${version}`
+    : RELEASES_LATEST_URL;
+}
+
+function formatMegabytes(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1);
+}
+
+function formatSpeed(bytesPerSecond?: number): string {
+  if (!bytesPerSecond || bytesPerSecond <= 0) return "";
+  if (bytesPerSecond >= 1024 * 1024) return ` · ${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`;
+  return ` · ${Math.max(1, Math.round(bytesPerSecond / 1024))} KB/s`;
+}
+
+function downloadProgressText(update: AppUpdateStatus): string {
+  const version = update.version ?? "";
+  const percent = update.percent ?? 0;
+  if (update.preparing) return t("新版本 {{version}} 已下载，正在准备安装…", { version });
+  if (update.total && update.total > 0) {
+    return t("正在下载新版本 {{version}} · {{done}} / {{total}} MB（{{percent}}%{{speed}}）", {
+      version,
+      done: formatMegabytes(update.transferred ?? 0),
+      total: formatMegabytes(update.total),
+      percent,
+      speed: formatSpeed(update.bytesPerSecond),
+    });
+  }
+  if (!update.transferred && percent === 0) {
+    return t("正在连接下载源（{{version}}）…", { version });
+  }
+  return t("正在下载新版本 {{version}} · {{percent}}%", { version, percent });
+}
+
+/**
+ * Starts a download without holding the buttons busy: the download runs for
+ * minutes, and Cancel must stay clickable meanwhile. The status events drive
+ * what is shown, and a second click while downloading is ignored by the app.
+ */
+function startDownload(api: Window["desktopPet"]): void {
+  void api.downloadUpdate().catch(() => undefined);
+}
+
+/** Shown right at the top of Settings whenever an update is available, downloading, ready, or failed mid-download. */
+function UpdateStrip({ update }: { update: AppUpdateStatus | null }) {
+  const [busy, setBusy] = useState(false);
+  if (!update) return null;
+  const actionableError = update.state === "error" && Boolean(update.version);
+  if (update.state !== "available" && update.state !== "downloading" && update.state !== "ready" && !actionableError) {
+    return null;
+  }
+  const api = window.desktopPet;
+  const run = (action: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    void action().catch(() => undefined).finally(() => setBusy(false));
+  };
+  const version = update.version ?? "";
+  const releaseUrl = updateReleaseUrl(version);
+  const toneClass = update.state === "ready" ? " sn-strip--ok" : update.state === "downloading" ? " sn-strip--waiting" : "";
+  const text = update.state === "ready"
+    ? t("新版本 {{version}} 已下载好，重启就能用上", { version })
+    : update.state === "downloading"
+      ? downloadProgressText(update)
+      : update.state === "error"
+        ? `${t(update.message ?? "")}（${version}）`
+        : update.canDownload
+          ? t("发现新版本 {{version}}", { version })
+          : t("有新版本 {{version}}，下载后覆盖安装即可，记忆和设置都会保留", { version });
+
+  return (
+    <div class={`sn-strip${toneClass}`} role="status">
+      <Icon name={update.state === "ready" ? "check" : "spark"} size={14} />
+      <span>{text}</span>
+      <a class="ui-text-button" href={releaseUrl} target="_blank" rel="noopener">
+        {update.state === "downloading" || update.state === "error" ? t("网页下载") : t("查看更新说明")}{"\u00a0↗"}
+      </a>
+      {update.state === "ready" && (
+        <PillButton size="sm" icon="check" disabled={busy} onClick={() => run(api.installUpdate)}>{t("重启并更新")}</PillButton>
+      )}
+      {update.state === "available" && (
+        update.canDownload
+          ? <PillButton size="sm" icon="check" onClick={() => startDownload(api)}>{t("下载更新")}</PillButton>
+          : <PillButton size="sm" onClick={() => run(api.installUpdate)}>{t("去下载")}</PillButton>
+      )}
+      {update.state === "downloading" && !update.preparing && (
+        <PillButton size="sm" variant="secondary" disabled={busy} onClick={() => run(api.cancelUpdateDownload)}>{t("取消下载")}</PillButton>
+      )}
+      {actionableError && update.canDownload && (
+        <PillButton size="sm" onClick={() => startDownload(api)}>{t("重试下载")}</PillButton>
+      )}
+    </div>
+  );
+}
+
 /** The installed version and, when there is one, the way to the next. */
 function UpdateRow({ update }: { update: AppUpdateStatus | null }) {
   const [busy, setBusy] = useState(false);
@@ -792,24 +892,47 @@ function UpdateRow({ update }: { update: AppUpdateStatus | null }) {
     idle: "",
     checking: t("正在检查更新…"),
     latest: t("已是最新版本"),
-    downloading: t("正在下载新版本 {{version}} · {{percent}}%", { version, percent: update.percent ?? 0 }),
+    downloading: downloadProgressText(update),
     ready: t("新版本 {{version}} 已下载好，重启就能用上", { version }),
-    available: t("有新版本 {{version}}，下载后覆盖安装即可，记忆和设置都会保留", { version }),
+    available: update.canDownload
+      ? t("发现新版本 {{version}}", { version })
+      : t("有新版本 {{version}}，下载后覆盖安装即可，记忆和设置都会保留", { version }),
     error: t(update.message ?? ""),
   }[update.state];
   const current = t("当前版本 {{version}}", { version: update.currentVersion });
-  const button = update.state === "ready"
+  const actions = update.state === "ready"
     ? <PillButton size="sm" icon="check" disabled={busy} onClick={() => run(api.installUpdate)}>{t("重启并更新")}</PillButton>
     : update.state === "available"
-      ? <PillButton size="sm" onClick={() => run(api.installUpdate)}>{t("去下载")}</PillButton>
-      : update.state === "unavailable" || update.state === "downloading"
-        ? null
-        : <PillButton size="sm" variant="secondary" disabled={busy || update.state === "checking"} onClick={() => run(api.checkForUpdates)}>
-          {update.state === "checking" ? t("正在检查…") : t("检查更新")}
-        </PillButton>;
+      ? (
+        <span class="sn-actions">
+          <a class="ui-text-button" href={updateReleaseUrl(version)} target="_blank" rel="noopener">{t("查看更新说明")}{"\u00a0↗"}</a>
+          {update.canDownload
+            ? <PillButton size="sm" icon="check" onClick={() => startDownload(api)}>{t("下载更新")}</PillButton>
+            : <PillButton size="sm" onClick={() => run(api.installUpdate)}>{t("去下载")}</PillButton>}
+        </span>
+      )
+      : update.state === "downloading"
+        ? (
+          <span class="sn-actions">
+            <a class="ui-text-button" href={updateReleaseUrl(version)} target="_blank" rel="noopener">{t("网页下载")}{"\u00a0↗"}</a>
+            {!update.preparing && <PillButton size="sm" variant="secondary" disabled={busy} onClick={() => run(api.cancelUpdateDownload)}>{t("取消下载")}</PillButton>}
+          </span>
+        )
+        : update.state === "error" && update.version && update.canDownload
+          ? (
+            <span class="sn-actions">
+              <a class="ui-text-button" href={updateReleaseUrl(version)} target="_blank" rel="noopener">{t("网页下载")}{"\u00a0↗"}</a>
+              <PillButton size="sm" onClick={() => startDownload(api)}>{t("重试下载")}</PillButton>
+            </span>
+          )
+          : update.state === "unavailable"
+            ? null
+            : <PillButton size="sm" variant="secondary" disabled={busy || update.state === "checking"} onClick={() => run(api.checkForUpdates)}>
+              {update.state === "checking" ? t("正在检查…") : t("检查更新")}
+            </PillButton>;
   return (
     <SettingRow title={t("版本")} description={description ? `${current} · ${description}` : current}>
-      {button}
+      {actions}
     </SettingRow>
   );
 }

@@ -36,6 +36,8 @@ export interface PetChatState {
   senseNote: string;
   /** Speech models still preparing or failed; null once everything is ready. */
   readiness: { state: "preparing" | "failed"; text: string; detail: string } | null;
+  /** App update announced, downloading, or ready; null otherwise. */
+  update?: { state: "available" | "downloading" | "ready"; version?: string; percent?: number; canDownload?: boolean; preparing?: boolean } | null;
   entryVisible: boolean;
   editing: boolean;
   bubbleText: string;

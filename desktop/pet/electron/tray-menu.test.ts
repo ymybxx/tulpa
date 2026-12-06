@@ -38,8 +38,12 @@ describe("menu-bar menu", () => {
   it("leads with the update once a new version is ready or announced", () => {
     expect(labels(trayMenu(state({ update: { state: "ready", version: "0.1.2" } }))).slice(0, 3))
       .toEqual(["重启并更新到 0.1.2", "—", "打开聊天"]);
+    expect(trayMenu(state({ update: { state: "available", version: "0.1.2", canDownload: true } }))[0])
+      .toMatchObject({ label: "发现新版本 0.1.2，去更新", action: { type: "update" } });
     expect(trayMenu(state({ update: { state: "available", version: "0.1.2" } }))[0])
       .toMatchObject({ label: "有新版本 0.1.2，去下载", action: { type: "update" } });
+    expect(trayMenu(state({ update: { state: "downloading", version: "0.1.2", percent: 35 } }))[0])
+      .toMatchObject({ label: "正在下载新版本 0.1.2（35%）", action: { type: "update" } });
     expect(labels(trayMenu(state({ update: null })))[0]).toBe("打开聊天");
   });
 

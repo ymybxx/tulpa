@@ -56,6 +56,7 @@ export type QuickAction =
   | { type: "compose" }
   | { type: "hide" }
   | { type: "main" }
+  | { type: "update" }
   | { type: "quit" }
   | { type: "close" };
 
@@ -68,7 +69,7 @@ export function parseQuickAction(value: unknown): QuickAction | null {
       ? { type: "tiles", tiles: parseQuickTiles(action.tiles) } : null;
     case "edit": return typeof action.editing === "boolean" ? { type: "edit", editing: action.editing } : null;
     case "look": return typeof action.id === "string" && action.id.length > 0 && action.id.length <= 200 ? { type: "look", id: action.id } : null;
-    case "compose": case "hide": case "main": case "quit": case "close": return { type: action.type };
+    case "compose": case "hide": case "main": case "update": case "quit": case "close": return { type: action.type };
     default: return null;
   }
 }

@@ -628,7 +628,11 @@ export interface DesktopPetApi {
   exportDiagnostics(): Promise<string>;
   getUpdateStatus(): Promise<AppUpdateStatus>;
   checkForUpdates(): Promise<AppUpdateStatus>;
-  /** Restarts into the downloaded version, or opens the download page where updates are announced only. */
+  /** Starts downloading an available update once the user chooses to download it. */
+  downloadUpdate(): Promise<AppUpdateStatus>;
+  /** Cancels an in-progress update download and returns to the available state. */
+  cancelUpdateDownload(): Promise<AppUpdateStatus>;
+  /** Restarts into the downloaded version, or opens the update view / download page when not yet downloaded. */
   installUpdate(): Promise<void>;
   onUpdateStatus(callback: (status: AppUpdateStatus) => void): () => void;
   getMainWindowState(): Promise<DesktopMainWindowState>;
@@ -783,13 +787,20 @@ export interface CharactersApi {
   forget(id: string, target: ForgetTarget): Promise<ForgetPlan>;
 }
 
-/** The app's own updates: checked in the background, installed when the user asks or quits. */
+/** The app's own updates: checked in the background, downloaded and installed only when the user asks. */
 export interface AppUpdateStatus {
   state: "unavailable" | "idle" | "checking" | "latest" | "downloading" | "ready" | "available" | "error";
   currentVersion: string;
   /** The newer version, once one is found. */
   version?: string;
+  /** True on platforms (macOS) where the app can download and replace itself in place. */
+  canDownload?: boolean;
   percent?: number;
+  /** Downloaded; macOS is unpacking and checking it before it can be installed. */
+  preparing?: boolean;
+  transferred?: number;
+  total?: number;
+  bytesPerSecond?: number;
   /** Why updates are unavailable, or what went wrong. */
   message?: string;
 }

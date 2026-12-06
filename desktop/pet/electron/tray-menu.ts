@@ -36,8 +36,8 @@ export interface TrayState {
   bubbles: boolean | null;
   looks: Array<{ id: string; name: string }>;
   lookId: string | null;
-  /** A newer version that is downloaded, or announced for download by hand. */
-  update?: { state: "ready" | "available"; version?: string } | null;
+  /** A newer version that is announced, downloading, or ready to install. */
+  update?: { state: "ready" | "available" | "downloading"; version?: string; percent?: number; canDownload?: boolean; preparing?: boolean } | null;
 }
 
 const SEPARATOR = { separator: true } as const;
@@ -58,7 +58,13 @@ export function trayMenu(state: TrayState, locale: DesktopUiLocale = "zh-CN"): T
   const updateItems: TrayItem[] = update ? [{
     label: update.state === "ready"
       ? t(`重启并更新到 ${update.version ?? "新版本"}`, `Restart to update to ${update.version ?? "the new version"}`)
-      : t(`有新版本 ${update.version ?? ""}，去下载`, `Download version ${update.version ?? ""}`),
+      : update.state === "downloading" && update.preparing
+        ? t(`正在准备安装 ${update.version ?? "新版本"}`, `Preparing to install ${update.version ?? "the new version"}`)
+      : update.state === "downloading"
+        ? t(`正在下载新版本 ${update.version ?? ""}（${update.percent ?? 0}%）`, `Downloading version ${update.version ?? ""} (${update.percent ?? 0}%)`)
+        : update.canDownload
+          ? t(`发现新版本 ${update.version ?? ""}，去更新`, `New version ${update.version ?? ""} — open update`)
+          : t(`有新版本 ${update.version ?? ""}，去下载`, `Download version ${update.version ?? ""}`),
     action: { type: "update" },
   }, SEPARATOR] : [];
   return [

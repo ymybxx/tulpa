@@ -22,6 +22,7 @@ const WINDOW = "M3 5h18v14H3zM3 9h18";
 const COMPOSE = "M4 5h16v11H9l-5 4zM8 10h8";
 const LOOK = "M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z";
 const HIDE = "M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c5 0 9 5 9 7a11 11 0 0 1-2.6 3.4M6.6 6.6C4.4 8 3 10.4 3 12c0 2 4 7 9 7a9 9 0 0 0 4.4-1.2";
+const SPARK = "M12 2l2.1 6.3L20.4 10l-6.3 2.1L12 18.4l-2.1-6.3L3.6 10l6.3-1.7zM19 16l.9 2.6L22.5 19.5l-2.6.9L19 23l-.9-2.6-2.6-.9 2.6-.9z";
 const CHEVRON = "M9 6l6 6-6 6";
 const ADJUST = "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4";
 const SENSES: readonly QuickTileKey[] = ["screen", "audio", "microphone", "inner"];
@@ -153,6 +154,24 @@ export function mountQuickPanel(api: PetChatApi): (state: PetChatState) => void 
     head.append(avatar, who, main);
     root.append(head);
 
+    if (state.update) {
+      const version = state.update.version ?? "";
+      const label = state.update.state === "ready"
+        ? t("新版本 {{version}} 已就绪", { version })
+        : state.update.state === "downloading" && state.update.preparing
+          ? t("正在准备安装 {{version}}", { version })
+        : state.update.state === "downloading"
+          ? t("正在下载 {{version}} · {{percent}}%", { version, percent: state.update.percent ?? 0 })
+          : t("发现新版本 {{version}}", { version });
+      const actionText = state.update.state === "ready" ? t("去重启") : t("去更新");
+      root.append(button("pq-update", [
+        icon(SPARK),
+        element("span", "pq-update__label", label),
+        element("small", "", actionText),
+        icon(CHEVRON),
+      ], () => api.quickAction({ type: "update" })));
+    }
+
     if (quick.tiles.length) {
       const grid = element("div", "pq-grid");
       grid.append(...quick.tiles.map((key) => tile(key, quick, state, "use")));
@@ -201,7 +220,7 @@ export function mountQuickPanel(api: PetChatApi): (state: PetChatState) => void 
     root.style.top = edge === "top" ? `${rect.y}px` : "";
     root.style.bottom = edge === "bottom" ? `${window.innerHeight - rect.y - rect.height}px` : "";
     const signature = JSON.stringify([getLocale(), quick.editing, quick.tiles, quick.speaker, quick.bubbles, quick.character, quick.petState,
-      quick.looks, quick.lookId, state.senses]);
+      quick.looks, quick.lookId, state.senses, state.update]);
     if (signature === rendered) return;
     rendered = signature;
     render(state);

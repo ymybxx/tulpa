@@ -10,10 +10,11 @@ import { autoUpdater, type AppUpdater } from "electron-updater";
 import { configureProcessJobs, type NativeProcessJobs } from "./platform/process-tree";
 import { platformPerceptionExecutable } from "./platform/runtime-paths";
 import { exportDiagnostics } from "./diagnostics-export";
-import { AppUpdates, macInstallBlocker, RELEASES_PAGE, UPDATE_REPOSITORY } from "./app-updates";
+import { AppUpdates, macInstallBlocker, releasePageUrl, UPDATE_REPOSITORY } from "./app-updates";
 
 import {
   app,
+  autoUpdater as squirrelUpdater,
   BrowserWindow,
   desktopCapturer,
   dialog,
@@ -1451,6 +1452,14 @@ function registerIpc(): void {
     assertOwnerVoiceSender(event, mainWindow?.webContents);
     return appUpdates?.check() ?? null;
   });
+  ipcMain.handle("desktop:update:download", async (event) => {
+    assertOwnerVoiceSender(event, mainWindow?.webContents);
+    return appUpdates?.download() ?? null;
+  });
+  ipcMain.handle("desktop:update:cancel", (event) => {
+    assertOwnerVoiceSender(event, mainWindow?.webContents);
+    return appUpdates?.cancelDownload() ?? null;
+  });
   ipcMain.handle("desktop:update:install", async (event) => {
     assertOwnerVoiceSender(event, mainWindow?.webContents);
     await installAppUpdate();
@@ -1904,6 +1913,7 @@ async function createPetWindow(): Promise<void> {
     service: chatService(),
   });
   petChatWindow.setLocked(locked);
+  petChatWindow.setUpdate(trayUpdate(appUpdates?.status()));
   await petChatWindow.initialize();
   await refreshSensePermissions(true);
   petChatWindow.syncRuntime();
@@ -2583,6 +2593,7 @@ async function handleQuickAction(action: QuickAppAction): Promise<void> {
       await petWindowLifecycle.toggle();
       return;
     case "main": await openMainWindow(requestedMainView === "onboarding" && configured ? "chat" : requestedMainView); return;
+    case "update": await openSettings("general"); return;
     case "quit": app.quit(); return;
     case "tile":
       if (action.key === "speaker") {
@@ -2663,6 +2674,7 @@ function startAppUpdates(): void {
   const currentVersion = app.getVersion();
   const publish = (status: AppUpdateStatus) => {
     mainWindow?.webContents.send("desktop:update:status", status);
+    petChatWindow?.setUpdate(trayUpdate(status));
     tray?.setContextMenu(desktopMenu());
   };
   const bundlePath = path.resolve(process.execPath, "../../..");
@@ -2682,13 +2694,19 @@ function startAppUpdates(): void {
     backend,
     unavailableReason: blocker ?? undefined,
     installsInPlace: process.platform === "darwin",
+    waitsForInstaller: process.platform === "darwin",
     publish,
   });
+  // Squirrel.Mac reports here once it has unpacked and verified the download.
+  if (backend && process.platform === "darwin") squirrelUpdater.on("update-downloaded", () => appUpdates?.installerReady());
   appUpdates.start();
 }
 
-function trayUpdate(status: AppUpdateStatus | undefined): { state: "ready" | "available"; version?: string } | null {
-  return status && (status.state === "ready" || status.state === "available") ? { state: status.state, version: status.version } : null;
+function trayUpdate(status: AppUpdateStatus | undefined): {
+  state: "ready" | "available" | "downloading"; version?: string; percent?: number; canDownload?: boolean; preparing?: boolean;
+} | null {
+  if (!status || (status.state !== "ready" && status.state !== "available" && status.state !== "downloading")) return null;
+  return { state: status.state, version: status.version, percent: status.percent, canDownload: status.canDownload, preparing: status.preparing };
 }
 
 /** Only update test builds set this field in their bundled package.json. */
@@ -2703,8 +2721,9 @@ function packagedUpdateFeed(): string | null {
 
 async function installAppUpdate(): Promise<void> {
   const status = appUpdates?.status();
-  if (status?.state === "available") {
-    await shell.openExternal(RELEASES_PAGE);
+  if (status?.state === "available" || status?.state === "downloading") {
+    if (status.canDownload || status.state === "downloading") await openSettings("general");
+    else await shell.openExternal(releasePageUrl(status.version));
     return;
   }
   if (!appUpdates?.canInstall()) return;

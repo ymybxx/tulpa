@@ -48,6 +48,7 @@ function display(state: PetChatState): void {
   placeZoomed(entry, state.layout.entry, state.layout.hud); placeZoomed(home, state.layout.home, state.layout.hud);
   entry.hidden = !state.entryVisible || state.editing || state.layout.chatAside;
   home.hidden = entry.hidden;
+  home.classList.toggle("has-update", Boolean(state.update));
   composer.hidden = !state.editing;
   bubble.hidden = !state.bubbleVisible || state.layout.chatAside;
   const label = state.bubbleStatus === "paused" ? t("暂停") : ["interrupted", "failed"].includes(state.bubbleStatus) ? t("已停下") : ["completed", "text"].includes(state.bubbleStatus) ? "" : t("正在说");
