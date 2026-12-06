@@ -12,6 +12,10 @@
 </p>
 
 <p>
+  <b>中文</b> · <a href="README.en.md">English</a>
+</p>
+
+<p>
   <a href="#记得你longmemeval-94">长期记忆</a> ·
   <a href="#任意-live2d-模型实时表情">任意 Live2D 模型</a> ·
   <a href="#实时陪伴">实时陪伴</a> ·
@@ -143,7 +147,7 @@ tulpa 的源码以 [MIT](LICENSE) 协议开源。以下部分不在 MIT 范围�
 
 ## 反馈
 
-遇到问题或有想法，欢迎到 [Issues](https://github.com/ymybxx/tulpa/issues) 告诉我们。
+遇到问题或有想法，欢迎到 [Issues](https://github.com/ymybxx/tulpa/issues) 告诉我们。觉得 tulpa 有意思的话，点个 ⭐ 就是对我们最大的支持。
 
 ## 致谢
 
