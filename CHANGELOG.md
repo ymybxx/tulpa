@@ -6,6 +6,10 @@ tulpa 的用户可感知变化记录在这里。
 
 ## [Unreleased]
 
+### Changed
+
+- 开源协议从 MIT 改为 AGPL-3.0：修改后再分发或拿来提供网络服务，都要公开完整源码；闭源商用需要另外获取商业授权。0.1.6 及更早的版本仍是 MIT。
+
 ## [0.1.6] - 2026-12-06
 
 ### Changed
@@ -63,7 +67,7 @@ tulpa 的用户可感知变化记录在这里。
 
 - 第一个公开版本。
 
-[Unreleased]: https://github.com/ymybxx/tulpa/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/ymybxx/tulpa/compare/v0.1.6...HEAD
 [0.1.5]: https://github.com/ymybxx/tulpa/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/ymybxx/tulpa/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ymybxx/tulpa/compare/v0.1.2...v0.1.3

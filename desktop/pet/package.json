@@ -4,7 +4,7 @@
   "version": "0.1.6",
   "private": true,
   "author": "tulpa contributors",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "homepage": "https://github.com/ymybxx/tulpa#readme",
   "repository": {
     "type": "git",

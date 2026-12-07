@@ -137,7 +137,9 @@ npm run dev        # Windows: npm run dev:win
 
 ## 许可证
 
-tulpa 的源码以 [MIT](LICENSE) 协议开源。以下部分不在 MIT 范围内，各自遵循原协议：
+tulpa 的源码以 [AGPL-3.0](LICENSE) 协议开源：可以自由使用、修改和分发，但修改后再分发，或拿来对外提供网络服务，都必须以同样的协议公开完整源码。想在闭源产品里使用 tulpa，请到 [Issues](https://github.com/ymybxx/tulpa/issues) 联系我们获取商业授权。0.1.6 及更早的版本以 MIT 协议发布。
+
+以下部分不在 AGPL-3.0 范围内，各自遵循原协议：
 
 - `desktop/pet/vendor/cubism-web-framework`：Live2D Open Software License。
 - Live2D Cubism Core 与官方示例模型 Mao：不在仓库里，打包时下载并随安装包分发，遵循 Live2D 的相应协议。

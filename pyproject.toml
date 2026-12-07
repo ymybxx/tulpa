@@ -3,7 +3,7 @@ name = "tulpa"
 version = "0.1.6"
 description = "Local service behind tulpa, a desktop companion with voice, Live2D characters and long-term memory"
 readme = "README.md"
-license = "MIT"
+license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 keywords = [
     "desktop-companion",

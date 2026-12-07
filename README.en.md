@@ -147,7 +147,9 @@ You need Python 3.11 with [uv](https://docs.astral.sh/uv/) and Node.js 18+; macO
 
 ## License
 
-tulpa's source code is released under the [MIT](LICENSE) license. These parts are not covered by MIT and keep their own licenses:
+tulpa's source code is released under the [AGPL-3.0](LICENSE) license: you may use, modify and share it, but if you distribute a modified version or offer it as a network service, you must publish the complete source under the same license. To use tulpa in a closed-source product, contact us through [Issues](https://github.com/ymybxx/tulpa/issues) for a commercial license. Versions 0.1.6 and earlier were released under the MIT license.
+
+These parts are not covered by AGPL-3.0 and keep their own licenses:
 
 - `desktop/pet/vendor/cubism-web-framework`: Live2D Open Software License.
 - Live2D Cubism Core and the official sample model Mao: not in this repository; downloaded at packaging time and distributed with the installers under Live2D's terms.

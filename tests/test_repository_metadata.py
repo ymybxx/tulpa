@@ -37,7 +37,7 @@ def test_package_declares_public_metadata() -> None:
 
     assert project["name"] == "tulpa"
     assert project["readme"] == "README.md"
-    assert project["license"] == "MIT"
+    assert project["license"] == "AGPL-3.0-only"
     assert project["license-files"] == ["LICENSE"]
     assert project["urls"]["Repository"] == REPOSITORY_URL
     assert "Programming Language :: Python :: 3.11" in project["classifiers"]
@@ -52,7 +52,7 @@ def test_desktop_package_declares_public_metadata() -> None:
     )
 
     assert package["name"] == "tulpa"
-    assert package["license"] == "MIT"
+    assert package["license"] == "AGPL-3.0-only"
     assert package["repository"]["url"] == f"git+{REPOSITORY_URL}.git"
 
 
